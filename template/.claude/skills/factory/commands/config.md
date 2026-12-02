@@ -84,7 +84,7 @@ Part of the factory skill: SKILL.md's rules apply here too. Moved out of SKILL.m
   failure, a failed pre-upgrade hook job or `timed out waiting for the condition`) counts as
   infrastructure; before its one retry the factory plays (manual) or retries `preview_cleanup_job` in the
   same pipeline (GitLab only) and waits for it (`FACTORY_CI_CLEANUP_WAIT`, 420 s), so the deploy starts
-  on a fresh preview namespace. Without the key nothing changes. prompt-library:
+  on a fresh preview namespace. Without the key nothing changes. example-service:
   `{"preview_cleanup_job": "kubernetes:deploy-preview:cleanup"}`.
 - `ui_review` (optional, default `auto`) and `ui_page_globs`: the form of the ux/ui reviews, see
   **Reviewers**.

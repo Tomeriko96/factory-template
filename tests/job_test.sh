@@ -363,7 +363,7 @@ out="$(J next "$M10T")"; has "$out" "AUTO-MERGE: no (audit has a deviation"; par
 M11T="$(newjob "zq am test env")"; drive_audit "$M11T" src/acce.py "⚠️ ENV: load 9 on 4 cores, 1 s alone | ⚠️ TEST: wrong role · criterion verified by src/a.py:12"
 out="$(J next "$M11T")"; has "$out" "AUTO-MERGE: yes"; park "$M11T"
 
-# v0.19.0: the approver accepts an audit deviation (job 009 of onderwijsdata-chat, #1235 / !1037:
+# v0.19.0: the approver accepts an audit deviation (job 009 of example-app, #323 / !322:
 # row 5 ⏭️ not re-run, row 9 ⚠️ accepted as design; the precheck still held it, so auto-merge was
 # switched on by hand). `ACCEPTED: audit row <n>: <reason>` in decision.md counts as confirmed.
 AUD009='| 5 | Order check across all 29 reload-using files: 860 passed (build.md) | not re-run (599 s; rows 3-4 cover the mechanism with the second polluter) | ⏭️ |
@@ -435,7 +435,7 @@ has "$(cat "$(jd "$U1")/precheck.md")" "PASS unverified, run by the approver: np
 park "$U1"
 
 # v0.19.0: the diff starts at the merge base with the fetched remote base, not the local one. In
-# onderwijsdata-chat the local main lagged origin/main after merges on the forge; once a sync merged
+# example-app the local main lagged origin/main after merges on the forge; once a sync merged
 # origin/main into the job branch, the other MRs' files (CI config, docs) looked like this job's.
 git push -q origin main   # the real case: local main was in step with the forge when the job started
 S1="$(newjob "zq stale base")"
@@ -1428,7 +1428,7 @@ command grep -qF -- "--draft" "$FF/calls" && ok || bad "validation PR not a draf
 out="$(J next "$C2")"; has "$out" "Build round 2."; has "$out" "read round-1/validate.md"
 field "$C2" "j['pr_url']" "https://github.example/o/r/pull/41"
 park "$C2"
-# !711: the validation's PR/MR is always a draft; validate.draft false is ignored; a ready one is made a draft again
+# !124: the validation's PR/MR is always a draft; validate.draft false is ignored; a ready one is made a draft again
 vcfg github false '{"mode": "ci", "open_pr": true, "draft": false}'; checks pass
 echo '[{"url": "https://github.example/o/r/pull/41", "isDraft": false}]' > "$FF/prlist.json"
 C2B="$(newjob "zq vci ready")"; tovalidate "$C2B" src/c2b.py; : > "$FF/calls"
@@ -1690,15 +1690,15 @@ case "$*" in
 esac
 SH
 chmod +x "$T/bin3/glab"
-# the recorded log of onderwijsdata-chat job 1981060 (git.sdp.surf.nl): green tests, then the runner kills the container
-cat > "$FF/trace-1981060.txt" <<'LOG'
+# the recorded log of example-app job 1001 (gitlab.example.org): green tests, then the runner kills the container
+cat > "$FF/trace-1001.txt" <<'LOG'
 tests/test_zz.py ........                                                [100%]
 ================ 916 passed, 94 skipped in 412.31s (0:06:52) =================
 section_end:1795600000:step_script
 Cleaning up project directory and file based variables
 ERROR: Job failed: Error in container build: exit code: 137, reason: 'OOMKilled'
 LOG
-cp "$FF/trace-1981060.txt" "$FF/trace-1981318.txt"   # job 1981318: the same again
+cp "$FF/trace-1001.txt" "$FF/trace-1002.txt"   # job 1002: the same again
 printf 'collecting ...\nE   assert 2 == 3\nFAILED tests/test_x.py::test_y - AssertionError\n=== 1 failed, 915 passed ===\nERROR: Job failed: exit code 1\n' > "$FF/trace-7001.txt"
 python3 - <<'PY'
 import json
@@ -1721,15 +1721,15 @@ gljobs() {  # gljobs <pipeline id> <job id> <status> [failure_reason]
     "$2" "$3" "${4:-null}" "$2" > "$FF/jobs-$1.json"
 }
 I1="$(newjob "zq infra oom")"; tovalidate "$I1" src/i1.py; H1="$(git -C "$(wt "$I1")" rev-parse HEAD)"
-glmr 60 900 failed "$H1"; gljobs 900 1981060 failed; : > "$FF/calls"
+glmr 60 900 failed "$H1"; gljobs 900 1001 failed; : > "$FF/calls"
 out="$("$R/.factory/precheck" --validate "$I1")"; rc=$?
 first "$out" "VALIDATE: PENDING the CI pipeline is failed"; [ $rc = 124 ] && ok || bad "infra retry exit $rc, want 124"
 has "$out" "CI: INFRA (OOMKilled), retried: python:test"
-command grep -qF "api -X POST projects/:id/jobs/1981060/retry" "$FF/calls" && ok || bad "job 1981060 not retried: $(cat "$FF/calls")"
+command grep -qF "api -X POST projects/:id/jobs/1001/retry" "$FF/calls" && ok || bad "job 1001 not retried: $(cat "$FF/calls")"
 missing "$(jd "$I1")/round-1/validate.md"
 : > "$FF/calls"; out="$("$R/.factory/precheck" --validate "$I1")"        # the forge still shows the old job: wait
 first "$out" "VALIDATE: PENDING"; command grep -qF "/retry" "$FF/calls" && bad "retried twice" || ok
-gljobs 900 1981318 failed; : > "$FF/calls"                                # the retry (job 1981318) is OOMKilled too
+gljobs 900 1002 failed; : > "$FF/calls"                                # the retry (job 1002) is OOMKilled too
 out="$("$R/.factory/precheck" --validate "$I1")"; first "$out" "VALIDATE: INFRA OOMKilled"
 has "$out" "CI: INFRA (OOMKilled), retried once, failed again"; has "$out" "No rework round"; lacks "$out" "[blocking]"
 command grep -qF "/retry" "$FF/calls" && bad "retried a second time" || ok
@@ -1757,9 +1757,9 @@ glmr 62 920 failed "$H3"; gljobs 920 7100 failed '"runner_system_failure"'; : > 
 first "$("$R/.factory/precheck" --validate "$I3")" "VALIDATE: PENDING"
 command grep -qF "jobs/7100/retry" "$FF/calls" && ok || bad "runner failure not retried"
 park "$I3"
-# resume after a pause (prompt-library !705): an old-style FAIL on infra started round 2; the MR is green now
+# resume after a pause (example-service !125): an old-style FAIL on infra started round 2; the MR is green now
 I4="$(newjob "zq infra resume")"; tovalidate "$I4" src/i4.py; H4="$(git -C "$(wt "$I4")" rev-parse HEAD)"
-printf 'VALIDATE: FAIL\nHead: %s\nPR: https://gitlab.example/g/p/-/merge_requests/63 (ready, opened for the CI validation)\n\nThe full validation of round 1 ran on the forge'"'"'s CI (validate.mode ci): the pipeline failed.\n\n- ❌ kubernetes:deploy-preview [deploy]: failed\n\n## Failed: `kubernetes:deploy-preview`\n\n```\nhelmrelease.helm.toolkit.fluxcd.io/ci-706-prompt-library-tenant configured\nerror: timed out waiting for the condition on helmreleases/ci-706-prompt-library-tenant\nERROR: Something went wrong during tenant creation.\nERROR: Job failed: command terminated with exit code 1\n```\n\n1. [blocking] the CI pipeline fails on this round'"'"'s head (see above): fix the cause.\n' "$H4" > "$(jd "$I4")/round-1/validate.md"
+printf 'VALIDATE: FAIL\nHead: %s\nPR: https://gitlab.example/g/p/-/merge_requests/63 (ready, opened for the CI validation)\n\nThe full validation of round 1 ran on the forge'"'"'s CI (validate.mode ci): the pipeline failed.\n\n- ❌ kubernetes:deploy-preview [deploy]: failed\n\n## Failed: `kubernetes:deploy-preview`\n\n```\nhelmrelease.helm.toolkit.fluxcd.io/ci-123-example-service-tenant configured\nerror: timed out waiting for the condition on helmreleases/ci-123-example-service-tenant\nERROR: Something went wrong during tenant creation.\nERROR: Job failed: command terminated with exit code 1\n```\n\n1. [blocking] the CI pipeline fails on this round'"'"'s head (see above): fix the cause.\n' "$H4" > "$(jd "$I4")/round-1/validate.md"
 printf '{"mode": "ci", "head": "%s", "pr_url": "https://gitlab.example/g/p/-/merge_requests/63", "pr_draft": false}' "$H4" > "$(jd "$I4")/round-1/validate.json"
 out="$(J next "$I4")"; has "$out" "Build round 2."; field "$I4" "j['pr_url'], j['escalation']['builder']['steps']" "https://gitlab.example/g/p/-/merge_requests/63 1"
 glmr 63 930 success "$H4"
@@ -1782,9 +1782,9 @@ printf 'DECISION: MERGE\n\n## PR\nTitle\n' > "$(jd "$I5")/decision.md"; J next "
 J delivered "$I5" pr-open >/dev/null; field "$I5" "j['stage']" pr-open
 mkdir -p "$R/.factory/cache"; echo '{"path": "g/p", "id": 1}' > "$R/.factory/cache/ci-gitlab-project.json"
 git remote set-url origin "https://gitlab.example/g/p.git"
-glmr 64 950 failed "$H5"; gljobs 950 1981060 failed; : > "$FF/calls"
+glmr 64 950 failed "$H5"; gljobs 950 1001 failed; : > "$FF/calls"
 out="$("$R/.factory/ci" "$I5" --ttl 0)"; has "$out" "CI: INFRA (OOMKilled), retried"
-command grep -qF "jobs/1981060/retry" "$FF/calls" && ok || bad ".factory/ci did not retry: $(cat "$FF/calls")"
+command grep -qF "jobs/1001/retry" "$FF/calls" && ok || bad ".factory/ci did not retry: $(cat "$FF/calls")"
 : > "$FF/calls"; out="$("$R/.factory/ci" "$I5" --ttl 0)"; has "$out" "CI: INFRA (OOMKilled), retried"
 command grep -qF "/retry" "$FF/calls" && bad ".factory/ci retried twice" || ok
 command grep -qF "/trace" "$FF/calls" && bad ".factory/ci fetched the same logs again" || ok
@@ -1803,7 +1803,7 @@ toapprove() {
   glmr "$3" "$(( $3 * 10 ))" success "$h"; gljobs "$(( $3 * 10 ))" "$(( $3 * 100 ))" success
   "$R/.factory/precheck" --validate "$1" >/dev/null; J next "$1" >/dev/null
 }
-# U1 (prompt-library !711): the MR merged on the forge while the approver was still to run
+# U1 (example-service !124): the MR merged on the forge while the approver was still to run
 U1="$(newjob --issue 801 "zq unapproved")"; toapprove "$U1" src/u1.py 65; HU1="$(git -C "$(wt "$U1")" rev-parse HEAD)"
 field "$U1" "j['stage'], j['validate_pr']['draft']" "approve True"
 first "$(J may-auto-merge 65)" "AUTO-MERGE: no ($U1 is at approve: auto-merge only after the approver"
@@ -1875,7 +1875,7 @@ out="$("$R/.factory/ci" wait "$U5" --timeout 0)"; rc=$?
 glmr 69 691 failed "$HU5"; gljobs 691 7001 failed
 out="$("$R/.factory/ci" wait "${U5%%-*}" --timeout 0)"; rc=$?; first "$out" "CI: FAILED $U5 $S5: python:test"; [ $rc = 1 ] && ok || bad "ci wait failed exit $rc"
 [ "$(wc -l <<<"$out")" = 1 ] && ok || bad "ci wait printed more than one line: $out"
-gljobs 691 1981060 failed
+gljobs 691 1001 failed
 out="$("$R/.factory/ci" wait "$U5" --timeout 0)"; first "$out" "CI: INFRA (OOMKilled) $U5 $S5: python:test"
 command grep -qF "/retry" <(tail -3 "$FF/calls") && bad "ci wait retried a job" || ok
 glmr 69 692 running "$HU5"; gljobs 692 7002 running
@@ -1887,18 +1887,18 @@ out="$("$R/.factory/ci" wait "$U5" --timeout 0)"; rc=$?; first "$out" "CI: MERGE
 has "$out" "MERGED-UNAPPROVED: $U5"; field "$U5" "j['stage']" merged-unapproved
 out="$("$R/.factory/ci" wait 999-nope)"; rc=$?; first "$out" "CI: ERROR no job '999-nope'"; [ $rc = 2 ] && ok || bad "ci wait unknown job exit $rc"
 printf 'POST-MERGE: CLEAN\n' > "$(jd "$U5")/post-merge.md"; J next "$U5" >/dev/null
-# preview cleanup before the infra retry (ci.preview_cleanup_job): prompt-library !706, job 1978792
-cat > "$FF/trace-1978792.txt" <<'LOG'
-namespace/ci-706-services-prompt-library annotated
-Error from server (AlreadyExists): error when creating "STDIN": secrets "sdp-gitlab-registry-token" already exists
+# preview cleanup before the infra retry (ci.preview_cleanup_job): example-service !123, job 1003
+cat > "$FF/trace-1003.txt" <<'LOG'
+namespace/ci-123-services-example-service annotated
+Error from server (AlreadyExists): error when creating "STDIN": secrets "example-registry-token" already exists
 Applying tenant HelmRelease.
-helmrelease.helm.toolkit.fluxcd.io/ci-706-prompt-library-tenant configured
-error: timed out waiting for the condition on helmreleases/ci-706-prompt-library-tenant
-ERROR: Something went wrong during tenant creation. Try to increase the value for the timeout parameter, or reach out to the SURF Developer Platform team.
+helmrelease.helm.toolkit.fluxcd.io/ci-123-example-service-tenant configured
+error: timed out waiting for the condition on helmreleases/ci-123-example-service-tenant
+ERROR: Something went wrong during tenant creation. Try to increase the value for the timeout parameter, or reach out to the platform team.
 ERROR: Job failed: command terminated with exit code 1
 LOG
 pvjobs() {  # pvjobs <pipeline id>: a failed preview deploy, its manual cleanup job, a green lint
-  printf '[{"id": 1978792, "name": "kubernetes:deploy-preview", "stage": "deploy", "status": "failed", "web_url": "https://gitlab.example/g/p/-/jobs/1978792"}, {"id": 9100, "name": "kubernetes:deploy-preview:cleanup", "stage": "deploy", "status": "manual", "web_url": "https://gitlab.example/g/p/-/jobs/9100"}, {"id": 5, "name": "lint", "stage": "test", "status": "success", "web_url": "https://gitlab.example/g/p/-/jobs/5"}]' > "$FF/jobs-$1.json"
+  printf '[{"id": 1003, "name": "kubernetes:deploy-preview", "stage": "deploy", "status": "failed", "web_url": "https://gitlab.example/g/p/-/jobs/1003"}, {"id": 9100, "name": "kubernetes:deploy-preview:cleanup", "stage": "deploy", "status": "manual", "web_url": "https://gitlab.example/g/p/-/jobs/9100"}, {"id": 5, "name": "lint", "stage": "test", "status": "success", "web_url": "https://gitlab.example/g/p/-/jobs/5"}]' > "$FF/jobs-$1.json"
 }
 pvcfg() { python3 - "$1" <<'PY'
 import json, sys
@@ -1921,7 +1921,7 @@ glmr 71 710 failed "$HP2"; pvjobs 710; : > "$FF/calls"
 out="$("$R/.factory/precheck" --validate "$P2")"; first "$out" "VALIDATE: PENDING"
 has "$out" "CI: INFRA (preview deploy failed (timed out waiting for the condition)), preview cleanup kubernetes:deploy-preview:cleanup: success, retried: kubernetes:deploy-preview"
 play="$(grep -n "jobs/9100/play" "$FF/calls" | cut -d: -f1)"; poll="$(grep -n "api projects/:id/jobs/9100$" "$FF/calls" | head -1 | cut -d: -f1)"
-retry="$(grep -n "jobs/1978792/retry" "$FF/calls" | cut -d: -f1)"
+retry="$(grep -n "jobs/1003/retry" "$FF/calls" | cut -d: -f1)"
 [ -n "$play" ] && [ -n "$poll" ] && [ -n "$retry" ] && [ "$play" -lt "$poll" ] && [ "$poll" -lt "$retry" ] && ok || bad "not play, wait, then retry: $(cat "$FF/calls")"
 command grep -qF "jobs/9100/retry" "$FF/calls" && bad "the cleanup job was retried instead of played" || ok
 field "$P2" "json.load(open('$(jd "$P2")/round-1/validate.json'))['infra_retry']['cleanup']" "preview cleanup kubernetes:deploy-preview:cleanup: success"
@@ -1932,7 +1932,7 @@ P3="$(newjob "zq preview slow")"; tovalidate "$P3" src/p3.py; HP3="$(git -C "$(w
 glmr 72 720 failed "$HP3"; pvjobs 720; : > "$FF/calls"
 out="$(FACTORY_CI_CLEANUP_WAIT=0 "$R/.factory/precheck" --validate "$P3")"
 has "$out" "preview cleanup kubernetes:deploy-preview:cleanup still running after 0s, retried: kubernetes:deploy-preview"
-command grep -qF "jobs/1978792/retry" "$FF/calls" && ok || bad "deploy not retried after a slow cleanup"
+command grep -qF "jobs/1003/retry" "$FF/calls" && ok || bad "deploy not retried after a slow cleanup"
 park "$P3"; pvcfg off
 sed -i '/^- Validate/,$d' .factory/repo.md
 unset FACTORY_VALIDATE_BUDGET FACTORY_CI_POLL

@@ -24,7 +24,7 @@ inspect the repo and write exactly two files: `.factory/config.json` and
 - `git remote -v`. **Delivery remote** = the remote the team opens PRs/MRs on (usually
   `origin`; with several remotes, e.g. a private GitLab plus a public GitHub mirror,
   check README/AGENTS.md/CONTRIBUTING.md and ask if unclear). **Forge** follows that
-  remote: github.com → `github`; git.ia.surf.nl / gitlab.com → `gitlab`; none → `none`.
+  remote: github.com → `github`; gitlab.com or your own GitLab host → `gitlab`; none → `none`.
   Every other remote goes into repo.md under "Never push to".
 - `AGENTS.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md` (if present).
 - Stack: `pyproject.toml`, `uv.lock`, `package.json`, `DESCRIPTION` (R), `go.mod`,

@@ -100,7 +100,7 @@ rerun and were reported as flaky, and rounds were spent on load, not on bugs. Fo
 | `limits.max_syncs` (default 3; 0 or absent = default) | Base merges per job before it goes to `needs-human` ("sync limit reached"). Raise it in a repo where every merge conflicts in a shared file, so open PRs/MRs do not wait hours for a human. |
 | `.factory/heavy -- <cmd>` | Every test, build, lint and install of every agent goes through it. Each command has a weight (the cores it may use: 3 for Node, browser and build tools, 1 for pytest and the like); the weights running at once on the whole machine (all repos, all sessions) stay within the cores (`cpu_budget`, default = cores), at most `heavy_slots` commands run at once (default max(2, cores − 1)), and the CPU must not be busier than 90%, measured over a second, not from the lagging load average (`load_max` adds a load-average cap). Until v0.19.0 the defaults were max(2, cores/2) slots and 75% of the cores: on a 4-core host six commands waited at 34% CPU, while 3 slots and budget 4 kept the load under 5. A long output prints its first 20 and last 150 lines (`--tail N`, `--full-output`); the whole of it is in the run log. `--timeout SECS` limits the command's own run time; the queue never counts toward it. It runs at low priority and sets `FACTORY_CPUS` to the weight. `heavy status` shows who holds capacity. |
 | `heavy --priority high\|normal\|low` | Default normal (env `FACTORY_HEAVY_PRIORITY`). Waiters are recorded in the lock dir; a waiter only takes a free slot when no waiter of a higher priority, and no older waiter of the same priority, is queued (FIFO within a priority: freed slots drain until a big command fits; a waiter whose pid is gone is ignored). The precheck's full validation and the builder run at high, audits and timing/measurement runs at low. `heavy status` and `.factory/watch` show the priority. |
-| `heavy --background` / `heavy wait` | For commands that may outlast a tool call (a queue, a long suite): `--background` returns a ticket at once, `heavy wait <ticket>` blocks up to 9 minutes and prints the result and exit code (124 = call again). Foreground calls give up after 9 minutes with exit 75 and say so, so a queue can no longer eat an agent's tool call. Exit 75 is no result: the agent starts it again with `--background` and waits until it ran (up to 20 minutes in the queue). A reviewer whose required test run still could not run writes `VERDICT: PASS (unverified: tests did not run: <reason>)`: the round goes on, the precheck lists it as an issue, and the approver runs those tests (`VERIFIED: <reviewer>: <command> → <result>` in decision.md) or sends the job back (v0.19.0; in onderwijsdata-chat an llm-safety review passed on the diff alone after exit 75, and a code review passed while its vitest run was still queued). |
+| `heavy --background` / `heavy wait` | For commands that may outlast a tool call (a queue, a long suite): `--background` returns a ticket at once, `heavy wait <ticket>` blocks up to 9 minutes and prints the result and exit code (124 = call again). Foreground calls give up after 9 minutes with exit 75 and say so, so a queue can no longer eat an agent's tool call. Exit 75 is no result: the agent starts it again with `--background` and waits until it ran (up to 20 minutes in the queue). A reviewer whose required test run still could not run writes `VERDICT: PASS (unverified: tests did not run: <reason>)`: the round goes on, the precheck lists it as an issue, and the approver runs those tests (`VERIFIED: <reviewer>: <command> → <result>` in decision.md) or sends the job back (v0.19.0; in example-app an llm-safety review passed on the diff alone after exit 75, and a code review passed while its vitest run was still queued). |
 | `heavy: exit=<n> log=<path>` | The last line of every heavy run and `heavy wait`, also when heavy refuses (exit 75: no room in time, the command did not run) or the command is not found (127). The output is kept in `.factory/run/heavy-run-*.log` for a day. The guard refuses `heavy … | …` without `set -o pipefail` in the same command: a pipe hides the exit code, and a refused build once looked fine and the app was served without it. |
 | `heavy --cache -- <cmd>` | A command runs once per commit: a passing run is recorded for the exact tree (clean tree, same command, same worktree, same behaviour-changing env vars such as `CI`/`*_ENV`/`MODE` and `.env*` files; extend with `limits.cache_env`), so the audit replaying the builder's targeted tests and a sync review replaying the sync builder's full validation get an instant `CACHE HIT` (the round's own full validation runs once, after the reviews: `precheck --validate`). Failures, dirty trees and new commits run for real. |
 | `.factory/guard` | A `PreToolUse` hook in every factory agent: a test, build, install, lint, type-check or browser command that is not run through `heavy` is refused with the fix in the message, so the limits do not depend on the agent remembering. It looks through `&&`/`;`/pipes, `$(…)`, loops, `bash -c`/`-lc`, wrappers (`env`, `timeout`, `xargs`, …) and runners (`uv run`, `npx`, `pnpm exec`, `python -m`, …), and knows npm-family script names (`test:*`, `typecheck`, `e2e`), `make -C`/`-j`, Python, Node, JVM, .NET, Go, Rust and R (`Rscript -e 'devtools::test()'`, `R CMD check`); `--version`/`--help` always pass. It refuses `pkill`/`killall` (they kill by name or pattern, also other sessions' processes; kill by PID, `heavy cancel <ticket>` or `serve stop <port>`). It also refuses `git stash` (except `list`/`show`): one clone has one stash stack for all its worktrees, so parallel jobs swapped each other's changes; the message points to a detached base worktree instead. Needs a trusted workspace (Claude Code runs project-agent hooks only after the trust dialog, in bypass mode too); `limits.guard: false` turns it off. `install` also adds a `--subagents-only` variant to `.claude/settings.local.json`, so ad-hoc `general-purpose` subagents are covered while your own session stays unrestricted. |
@@ -327,7 +327,7 @@ approver re-measured or judged acceptable gets one line `ACCEPTED: audit row <n>
 decision.md. The precheck, re-run at delivery as for a `Docs: not needed` waiver, then counts the row
 as confirmed (a note, no issue, no deviation), and the PR/MR quotes the line under `## Audit
 deviations accepted by the approver`. A row without the line still blocks, and a ❌ row is never
-accepted (REWORK). In onderwijsdata-chat jobs 009 and 019 the approver accepted the deviation in prose
+accepted (REWORK). In example-app jobs 009 and 019 the approver accepted the deviation in prose
 and the orchestrator had to switch auto-merge on by hand.
 
 **The diff base** (v0.19.0): every diff the factory uses for holds, `docs.rules`, reviewer scopes,
@@ -351,7 +351,7 @@ validation, an unconfirmed audit row, an unverified review. For a job approved b
 round first.
 
 **Never before the approver.** The gate refuses a job that is not at `deliver` or `pr-open`, also under
-`auto_merge_held`. In prompt-library, job 006's validation opened MR !711 ready for review while the
+`auto_merge_held`. In example-service, job 006's validation opened MR !124 ready for review while the
 job was still at review; the orchestrator saw a ready MR without auto-merge, switched it on, and the
 MR merged before the approver ran. Since v0.17.0 the validation's PR/MR is always a draft until
 delivery, and `.factory/job may-auto-merge <nr>` answers for anyone who switches auto-merge on by
@@ -383,7 +383,7 @@ forge that keeps failing is `VALIDATE: ERROR` and `needs-human`. Delivery reuses
 PR/MR (title and body replaced, marked ready when `delivery.draft` is false).
 Targeted tests during build and review are unchanged.
 
-**Waiting on CI.** In prompt-library and onderwijsdata-chat, workers posted "waiting on the pipeline"
+**Waiting on CI.** In example-service and example-app, workers posted "waiting on the pipeline"
 and then sat idle: nothing woke them. `.factory/ci wait <job-id> [--timeout S]` (default 3600) blocks
 until the pipeline or checks of the job's current head SHA finish and prints one line:
 
@@ -399,7 +399,7 @@ The skill makes it a rule: whenever the session waits on CI (validation in `ci` 
 sync or an infra retry) it starts `ci wait` as a background command, so the harness wakes it.
 
 **Infra failures in CI.** Some failed jobs say nothing about the change, for example
-onderwijsdata-chat jobs 1981060 and 1981318: `916 passed, 94 skipped`, then `ERROR: Job failed: Error in
+example-app jobs 1001 and 1002: `916 passed, 94 skipped`, then `ERROR: Job failed: Error in
 container build: exit code: 137, reason: 'OOMKilled'`. `.factory/ci` classifies a failed job as
 **INFRA** when GitLab's `failure_reason` is a runner/scheduler one, or when its log shows one of these
 and no failing test:
@@ -416,8 +416,8 @@ and no failing test:
 
 With `"ci": {"preview_cleanup_job": "<name>"}` a failed preview deploy counts too: a job matching
 `ci.preview_jobs` (default `*preview*`) whose log shows a Helm upgrade failure, a failed pre-upgrade
-hook job or `timed out waiting for the condition`. prompt-library !706 failed that way in a 16 h old
-preview namespace (`ci-706-services-prompt-library`) that still held earlier rounds' state; a fresh
+hook job or `timed out waiting for the condition`. example-service !123 failed that way in a 16 h old
+preview namespace (`ci-123-services-example-service`) that still held earlier rounds' state; a fresh
 pipeline passed. So before the one retry the factory plays the manual cleanup job of the same
 pipeline (or retries it), waits for it, then retries the deploy
 (`CI: INFRA (preview deploy failed (…)), preview cleanup <name>: success, retried`). GitLab only.
@@ -431,8 +431,8 @@ A failing test is always a code failure.
 
 **Resume after a pause.** In `validate.mode: ci` the PR/MR exists before delivery, while the job
 is still at `review`, `build` or `needs-human`. `job prs` used to ask the forge only about
-`pr-open` jobs. After a 9-hour pause it reported "0 open MRs" in prompt-library while !705 and !706
-were open: their validations had failed on an SDP preview outage before delivery. One job was at
+`pr-open` jobs. After a 9-hour pause it reported "0 open MRs" in example-service while !125 and !123
+were open: their validations had failed on a preview outage before delivery. One job was at
 `needs-human`, the other had started a round-2 build on a green MR. `job prs` (and so
 `/factory status` and `/factory sync`) now reads the MR state from the forge for every unfinished job
 with a PR/MR, or with a pushed branch that has one, and reports it as
@@ -442,7 +442,7 @@ head pipeline is now green for the round's head counts as validated: `RESUME: <i
 `validate.md` becomes PASS (the old file is kept as `validate-infra.md`) and the job goes back to
 `review`. An unbuilt round that the failure started is cancelled and its escalation step undone.
 A PR/MR merged on the forge while its job waits at `needs-human`, `queued` or `deliver` marks the
-job `merged`; one merged before the approver is `merged-unapproved` (above). In prompt-library, !706
+job `merged`; one merged before the approver is `merged-unapproved` (above). In example-service, !123
 merged at 15:49 while job 004 stayed `pr-open` until 16:20 and the board said "no longer open → sync".
 Now `.factory/ci` (the board's background refresh, `ci wait`) runs `job prs <id>` as soon as it sees a
 job's PR/MR merged, which marks it `merged` and closes its issues; a closed-unmerged PR/MR is reported
@@ -616,7 +616,7 @@ code continues as `light`.
 
 **Effort labels.** Besides `factory:docs|light|full`, a label can mark an issue as small. By default
 `easy` and `good first issue` (any case) set `light` with a **sonnet** builder (at the light builder's
-`medium` effort). Before this, onderwijsdata-chat #1215 (`easy`) ran `full` with opus builders at
+`medium` effort). Before this, example-app #321 (`easy`) ran `full` with opus builders at
 xhigh. A label sets the effort in both directions: `/factory issue <nr>` (default `full`) and a triage
 plan that says `full` both yield `light` for an `easy` issue. Labels on one issue: the highest mode
 wins, so `easy` + `factory:full` is `full`. The builder pin only holds while the job is `light` or
@@ -633,7 +633,7 @@ your table replaces the default, and `{}` switches it off:
 ## Status
 
 The factory is in daily use: the `/factory` loop has run 40+ jobs in several repos (among
-them onderwijsdata-chat and prompt-library), from single features to triaged issue bundles,
+them example-app and example-service), from single features to triaged issue bundles,
 with PR delivery, syncs and auto-merge. Feed findings back here.
 
 **Releases.** A release is one commit whose subject ends in `(vX.Y.Z)`, with an annotated tag `vX.Y.Z` on
@@ -651,7 +651,7 @@ Every push and PR runs all suites in GitHub Actions (`.github/workflows/test.yml
 | `python3 -I tests/guard_test.py` | 214 | allow/deny cases for `.factory/guard` (`tests/guard_cases.txt`), `serve-with` included |
 | `python3 -I tests/watch_test.py` | 73 | the board, two repos, every key through a pseudo-terminal, `.factory/ci` with a fake `gh`; merged and closed MRs, a `merged-unapproved` job under NEEDS YOU |
 | `python3 -I tests/forgecheck_test.py` | 35 | CI on drafts, on pushed branches and on PRs/MRs, the `validate` block, required checks, with a fake `gh`/`glab` |
-| `python3 -I tests/ci_infra_test.py` | 29 | the infra classifier on recorded CI log snippets (OOMKilled after green tests, system failure, exit 137, registry push after green and after red tests, lint and test failures, a GitHub runner shutdown), per job and per pipeline; preview deploys with and without `ci.preview_cleanup_job` (prompt-library !706 timeout, a pre-upgrade hook, a Helm upgrade failure, `ci.preview_jobs`) |
+| `python3 -I tests/ci_infra_test.py` | 29 | the infra classifier on recorded CI log snippets (OOMKilled after green tests, system failure, exit 137, registry push after green and after red tests, lint and test failures, a GitHub runner shutdown), per job and per pipeline; preview deploys with and without `ci.preview_cleanup_job` (example-service !123 timeout, a pre-upgrade hook, a Helm upgrade failure, `ci.preview_jobs`) |
 | `python3 -I tests/release_test.py` | 5 | every `(vX.Y.Z)` in a commit subject has its tag (on a throwaway repo and on this one) |
 | `python3 -I tests/install_test.py` | 22 | install, exclusion of every template skill, the skill's `commands/` files and `serve-with`, re-install, remove, a repo that tracks its own copy of a skill |
 | `python3 -I tests/serve_with_test.py` | 22 | `.factory/serve-with`: two `http.server`s (a fixed free port and `auto`) fetched by one command, then both process groups and ports gone; the same after a failing command, a dying server, a busy port and SIGINT; two parallel runs with their own ports, names and temporary dirs; `shoot --serve` builds the serve-with call |

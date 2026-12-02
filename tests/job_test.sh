@@ -1618,6 +1618,20 @@ has "$body" "Generated with [Claude Code]"
 has "$(cat "$(jd "$FC")/precheck.md")" "the PR text does not close #501, #502"
 field "$FC" "j['partial_issues']" "{'503': 'left: the CSV export', '504': 'refs only: no closing keyword, no \`left:\` note'}"
 first "$("$R/.factory/precheck" --closes "$FC")" "CLOSES: OK (partial: #503, #504)"
+# a Refs without a left: note warns; strict fails; a localized marker counts
+has "$out" "WARN: #504 is named only with \`Refs #504\`"; lacks "$out" "WARN: #503"
+has "$("$R/.factory/precheck" --closes "$FC")" "WARN: #504"
+out="$("$R/.factory/precheck" --closes "$FC" --strict)" && bad "--strict passed an unmarked Refs" || ok
+first "$out" "CLOSES: UNMARKED #504"
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["issues"]["strict_partial"]=True; json.dump(c, open(".factory/config.json","w"))'
+out="$("$R/.factory/precheck" --closes "$FC")" && bad "issues.strict_partial passed an unmarked Refs" || ok
+first "$out" "CLOSES: UNMARKED #504"
+printf 'Fix\n\nCloses #501\nCloses #502\nRefs #503 (rest: de export)\nRefs #504 (left: x)\n' > "$T/body.md"
+out="$("$R/.factory/precheck" --closes "$FC" "$T/body.md")" && bad "an unknown marker word counted" || ok
+first "$out" "CLOSES: UNMARKED #503"
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["issues"]["left_markers"]=["rest"]; json.dump(c, open(".factory/config.json","w"))'
+first "$("$R/.factory/precheck" --closes "$FC" "$T/body.md")" "CLOSES: OK (partial: #503, #504)"
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["issues"].pop("strict_partial"); c["issues"].pop("left_markers"); json.dump(c, open(".factory/config.json","w"))'
 printf 'Fix it\n\nRefs #501\n' > "$T/body.md"
 out="$("$R/.factory/precheck" --closes "$FC" "$T/body.md")" && bad "--closes passed a body without closing lines" || ok
 first "$out" "CLOSES: MISSING #502, #503, #504"

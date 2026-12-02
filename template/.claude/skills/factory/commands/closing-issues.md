@@ -31,3 +31,10 @@ reason>"}` that you extend per issue (`job set <id> issue_closed '{"12": "…", 
 so far); the job counts as closed when every issue of it is in it. Fails → report the error, leave `issue_closed` null (it is
 tried again on the next run). Never reopen an issue, never close one that is not in the
 job's `issue`/`issues`, never close on a closed-without-merge PR/MR.
+
+**Partial issues.** An issue the PR/MR body names only as `Refs #N` is never closed by this step: it is
+reported as `LEFT-OPEN: #N: partial, <note>`. The note is the `left: <what>` text on that line. A `Refs #N`
+without it makes `precheck --pr-body` and `--closes` print a `WARN:` line (`--strict`, or
+`issues.strict_partial: true`: `CLOSES: UNMARKED #N`, exit 1): say what is left, or use `Closes #N`
+when the PR fixes it fully. A body in another language lists its word for "left" in `issues.left_markers`
+(`["rest"]` makes `Refs #N (rest: the export)` count); `left` always counts.

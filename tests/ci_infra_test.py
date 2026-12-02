@@ -16,7 +16,7 @@ spec = importlib.util.spec_from_loader("factory_ci", loader)
 ci = importlib.util.module_from_spec(spec)
 loader.exec_module(ci)
 
-# onderwijsdata-chat jobs 1981060 and 1981318 (git.sdp.surf.nl, 2026-11-25)
+# example-app jobs 1001 and 1002 (gitlab.example.org, 2026-11-25)
 OOM = """tests/test_zz.py ........                                                [100%]
 \x1b[32m================ 916 passed, 94 skipped in 412.31s (0:06:52) =================\x1b[0m
 section_end:1795600000:step_script
@@ -29,8 +29,8 @@ ERROR: Job failed (system failure): prepare environment: waiting for pod running
 """
 KILLED = "=== 120 passed in 30s ===\nmake: *** [test] Error 137\nprocess exited with code 137\n"
 REGISTRY = """=== 916 passed, 94 skipped ===
-Pushing image cr.surf.nl/ceda/onderwijsdata-chat:abc123
-error pushing image: denied: quota exceeded for project ceda
+Pushing image registry.example.org/example-org/example-app:abc123
+error pushing image: denied: quota exceeded for project example-org
 ERROR: Job failed: exit code 1
 """
 REGISTRY_RED = """FAILED tests/test_api.py::test_login - AssertionError
@@ -78,23 +78,23 @@ expect(ci.infra_reason(jobs(("deploy", "failed", "runner_system_failure")), {}),
 expect(ci.infra_reason(jobs(("deploy", "failed", "script_failure")), {"deploy": CODE}), None, "script_failure")
 expect(ci.infra_reason(jobs(("test", "success", None)), {}), None, "no failed job")
 
-# preview deploys (config ci.preview_cleanup_job): prompt-library !706, job 1978792 (git.sdp.surf.nl,
+# preview deploys (config ci.preview_cleanup_job): example-service !123, job 1003 (gitlab.example.org,
 # 2026-11-25): the tenant HelmRelease of a 16 h old preview namespace never became ready
-PREVIEW_TIMEOUT = """namespace/ci-706-services-prompt-library annotated
-Error from server (AlreadyExists): error when creating "STDIN": secrets "sdp-gitlab-registry-token" already exists
+PREVIEW_TIMEOUT = """namespace/ci-123-services-example-service annotated
+Error from server (AlreadyExists): error when creating "STDIN": secrets "example-registry-token" already exists
 Applying tenant HelmRelease.
-helmrelease.helm.toolkit.fluxcd.io/ci-706-prompt-library-tenant configured
-error: timed out waiting for the condition on helmreleases/ci-706-prompt-library-tenant
-ERROR: Something went wrong during tenant creation. Try to increase the value for the timeout parameter, or reach out to the SURF Developer Platform team.
+helmrelease.helm.toolkit.fluxcd.io/ci-123-example-service-tenant configured
+error: timed out waiting for the condition on helmreleases/ci-123-example-service-tenant
+ERROR: Something went wrong during tenant creation. Try to increase the value for the timeout parameter, or reach out to the platform team.
 ERROR: Job failed: command terminated with exit code 1
 """
 # Helm's own words when the pre-upgrade migrate Job fails in a namespace that holds an earlier round's state
-PREVIEW_HOOK = """Release "prompt-library" exists. Upgrading.
+PREVIEW_HOOK = """Release "example-service" exists. Upgrading.
 Error: UPGRADE FAILED: pre-upgrade hooks failed: 1 error occurred:
-\t* job prompt-library-migrate failed: BackoffLimitExceeded
+\t* job example-service-migrate failed: BackoffLimitExceeded
 ERROR: Job failed: command terminated with exit code 1
 """
-PREVIEW_HELM = "helm upgrade --install prompt-library ./charts/app\nError: UPGRADE FAILED: context deadline exceeded\n"
+PREVIEW_HELM = "helm upgrade --install example-service ./charts/app\nError: UPGRADE FAILED: context deadline exceeded\n"
 dep = {"name": "kubernetes:deploy-preview", "status": "failed", "id": 1}
 cln = {"name": "kubernetes:deploy-preview:cleanup", "status": "manual", "id": 2}
 real_cfg = ci.load_config
@@ -103,7 +103,7 @@ expect(ci.preview_reason(dep, PREVIEW_HOOK), None, "no ci.preview_cleanup_job: n
 expect(ci.infra_reason([dep], {dep["name"]: PREVIEW_HOOK}), None, "no config: a failed hook job is a code failure")
 expect(ci.infra_reason([dep], {dep["name"]: PREVIEW_TIMEOUT}), "deploy environment timed out", "no config: timeout as before")
 ci.load_config = lambda: {"ci": {"preview_cleanup_job": "kubernetes:deploy-preview:cleanup"}}
-expect(ci.preview_reason(dep, PREVIEW_TIMEOUT), "preview deploy failed (timed out waiting for the condition)", "!706 timeout")
+expect(ci.preview_reason(dep, PREVIEW_TIMEOUT), "preview deploy failed (timed out waiting for the condition)", "!123 timeout")
 expect(ci.preview_reason(dep, PREVIEW_HOOK), "preview deploy failed (pre-upgrade hook job failed)", "pre-upgrade hook")
 expect(ci.preview_reason(dep, PREVIEW_HELM), "preview deploy failed (Helm upgrade failed)", "helm upgrade failed")
 expect(ci.preview_reason(dep, CODE), None, "a test failure in a preview job is no preview failure")

@@ -541,7 +541,7 @@ def validate_ci(job, job_dir, rdir, rnd, head, cfg):
         save()
     if v.get("open_pr", True) and not state.get("pr_url"):
         # Always a draft until delivery (v0.17.0): a ready PR/MR at validation got auto-merge switched on
-        # by hand and merged before the approver ran (prompt-library !711). validate.draft is ignored.
+        # by hand and merged before the approver ran (example-service !124). validate.draft is ignored.
         url, is_draft, err = find_or_open_pr(job, cfg, True, job_dir)
         if err:
             return finish("ERROR the PR/MR for the CI pipeline could not be opened", [err])

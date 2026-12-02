@@ -451,7 +451,7 @@ REGISTRY_PATTERNS = re.compile(
     r"error pushing|failed to push|push access denied|denied: requested access to the resource is denied|"
     r"unauthorized: authentication required|toomanyrequests|blob upload (?:unknown|invalid)|"
     r"received unexpected HTTP status: 5\d\d|error parsing HTTP 5\d\d|"
-    r"(?:cr\.surf\.nl|harbor)\S*.*\b(?:denied|unauthorized|error|failed)\b", re.I)
+    r"(?:\bcr\.\w|registry|harbor)\S*.*\b(?:denied|unauthorized|error|failed)\b", re.I)
 TEST_FAILED = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|^FAILED\b|^E {3}|^\s*Tests?:.*\b[1-9]\d* failed|"
                          r"npm ERR! Test failed|^--- FAIL\b|test result: FAILED", re.I | re.M)
 # GitLab's own failure_reason values that never come from the code
@@ -475,7 +475,7 @@ def log_infra_reason(text):
     return None
 
 
-# A preview deploy that failed on the state of an old preview namespace (prompt-library !706: the Helm
+# A preview deploy that failed on the state of an old preview namespace (example-service !123: the Helm
 # pre-upgrade migrate Job in a 16 h old namespace). Only with config ci.preview_cleanup_job.
 PREVIEW_PATTERNS = [
     (re.compile(r"pre-upgrade hooks? failed|failed pre-upgrade|pre-upgrade hook\S* .*\bfailed\b|"

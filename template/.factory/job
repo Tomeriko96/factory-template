@@ -1187,7 +1187,7 @@ def pr_body(job, out):
         job.pop("partial_issues", None)
     out.notes += [l for l in lines if l.startswith("NOTE: ")]
     c = run([pc, "--closes", job["id"]])
-    keep = [l for l in lines if l.startswith(("PR-BODY: ", "PR-TITLE: ", "CLOSING: ", "PARTIAL: "))]
+    keep = [l for l in lines if l.startswith(("PR-BODY: ", "PR-TITLE: ", "CLOSING: ", "PARTIAL: ", "WARN: "))]
     keep[0] += "   (use it as the PR/MR description as it is: it closes the job's issues)"
     if c.returncode != 0:
         keep.append((c.stdout or "CLOSES: MISSING").strip())

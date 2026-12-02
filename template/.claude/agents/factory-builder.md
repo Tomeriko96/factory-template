@@ -173,7 +173,7 @@ licence text); if the change needs anything else, stop and say so in build.md in
 touching code. Run only the "Validate (docs-only)" checks from repo.md through `heavy`.
 Commit as usual. Write `round-1/build.md` with first line `BUILD: DONE` (or `BUILD: BLOCKED
 <reason>`), then: Summary, Changes (one line per file),
-Validation (real output), and a `## PR` section for the PR/MR in English (title line
+Validation (real output), and a `## PR` section for the PR/MR in English, or the language of the `Language:` line of your prompt (title line
 ≤ 70 chars in the repo's commit convention, then Summary, Validation and "Leftovers: None."
 or the open points, then one `Closes #<nr>` line per issue of the job; no code or secrets). The orchestrator checks the diff mechanically and
 delivers; nobody reviews it by hand, so keep the claims small and true.

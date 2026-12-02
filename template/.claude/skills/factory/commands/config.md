@@ -27,6 +27,10 @@ Part of the factory skill: SKILL.md's rules apply here too. Moved out of SKILL.m
   would close an unrelated issue with the same number). Missing → `Closes`.
   `issues.close_on_merge`: close the job's issue once its PR/MR is confirmed merged (see
   **Closing issues**). Missing → `true`; `false` leaves closing to a human.
+  `issues.left_markers`: extra words that mark what is left of a partial issue, for PR/MR bodies
+  not written in English (e.g. `["rest"]` makes `Refs #N (rest: the export)` count like
+  `(left: …)`); `left` always counts. `issues.strict_partial` (default `false`): `true` makes
+  `precheck --closes` fail on a `Refs #N` without such a note (else it only warns).
 - `delivery.mode`: `local` (merge into `base` locally), `push` (push the job branch) or
   `pr` (push + open a PR/MR). Missing → `local`.
 - `delivery.remote`: the remote job branches are pushed to and PRs/MRs are opened on. Missing →

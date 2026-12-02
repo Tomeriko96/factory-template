@@ -378,5 +378,10 @@ check("TAIL_LINES" in HEAVY and "Keep your context lean" in texts.get("builder",
 
 for f in fails:
     print("FAIL", f)
+# Bot PRs that fail on a secret: not a rework, said once with the setting to change
+check("Bot PRs that fail on a secret" in CMD_FILES.get("sync", "") and "once" in CMD_FILES["sync"]
+      and "secret" in SKILL_CORE and "commands/sync.md" in SKILL_CORE,
+      "sync.md/SKILL.md: bot PRs failing on a secret are not documented as infrastructure")
+
 print(f"prompts_test: {'ok' if not fails else str(len(fails)) + ' failure(s)'}")
 sys.exit(1 if fails else 0)

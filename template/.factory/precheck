@@ -23,8 +23,10 @@
                                         `<issues.link> #N` line for every issue of the job it does not
                                         close yet (a bundle: the bundle issue and every member); an issue
                                         marked partial (`Refs #N (left: <what>)`) is kept open; the footer
-  .factory/precheck --closes <job-id> [<file>]
-                                        check a PR/MR body: `CLOSES: OK`, or `CLOSES: MISSING #a, #b` (exit 1)
+  .factory/precheck --closes <job-id> [<file>] [--strict]
+                                        check a PR/MR body: `CLOSES: OK`, or `CLOSES: MISSING #a, #b` (exit 1);
+                                        a `Refs #N` without a `left:` note gets a `WARN:` line, with --strict
+                                        (or issues.strict_partial) `CLOSES: UNMARKED #N` (exit 1)
   .factory/precheck --hold <job-id>     only list the files of the job's diff that sit in a class
                                         CI alone does not vouch for (`<class>: <file>` per line);
                                         .factory/job uses it to lift a `light` job to `full`
@@ -741,6 +743,20 @@ def issue_link(cfg):
     return word if re.fullmatch(r"[A-Za-z]+", word) else "Closes"
 
 
+NO_LEFT = "refs only: no closing keyword, no `left:` note"
+
+
+def left_marker_re(cfg=None):
+    """The `left: <what>` note of a partial issue; `issues.left_markers` adds localized words (default: left)."""
+    words = ((cfg if cfg is not None else load_config()).get("issues") or {}).get("left_markers")
+    words = [w for w in (words if isinstance(words, list) else []) if isinstance(w, str) and re.fullmatch(r"\w+", w)]
+    return r"\b(?:" + "|".join(["left"] + [re.escape(w) for w in words]) + r"):\s*(.+)"
+
+
+def strict_partial(cfg=None, flag=False):
+    return flag or ((cfg if cfg is not None else load_config()).get("issues") or {}).get("strict_partial") is True
+
+
 def pr_section(path):
     """(title, body) of the `## PR` section of an agent file (title = its first non-empty line)."""
     try:
@@ -763,12 +779,13 @@ def closing_report(nrs, text, link="Closes"):
     closing keyword (or with issues.link when that is not a closing word, e.g. Refs for mirrored repos);
     partial = {nr: note} named only with `Refs #N` (a `left:` note on the line says what is left); missing = the rest."""
     closed, partial = [], {}
+    left_re = left_marker_re()
     words = KEYWORD_RE if re.fullmatch(KEYWORD_RE, link, re.I) else f"(?:{KEYWORD_RE}|{re.escape(link)})"
     for line in (text or "").splitlines():
         for m in re.finditer(rf"\b{words}\b:?[ \t]+((?:#\d+(?:[ \t]*(?:,|and|&)[ \t]*)?)+)", line, re.I):
             closed += [int(x) for x in re.findall(r"#(\d+)", m.group(1))]
-        left = re.search(r"\bleft:\s*(.+)", line, re.I)
-        note = "left: " + left.group(1).strip().rstrip(")").strip()[:200] if left else "refs only: no closing keyword, no `left:` note"
+        left = re.search(left_re, line, re.I)
+        note = "left: " + left.group(1).strip().rstrip(")").strip()[:200] if left else NO_LEFT
         if not left and re.search(r"closed? (it |them |these |this )?(by hand|manually)", line, re.I):
             continue   # "Refs #N, closed by hand after the merge" is a promise, not partial work: it gets a closing line
         for x in re.findall(r"\bRefs?\b:?[ \t]+#(\d+)", line, re.I):
@@ -776,6 +793,13 @@ def closing_report(nrs, text, link="Closes"):
     closed_set = set(closed)
     missing = [n for n in nrs if n not in closed_set and n not in partial]
     return [n for n in nrs if n in closed_set], {n: v for n, v in partial.items() if n in nrs and n not in closed_set}, missing
+
+
+def unmarked_warnings(partial):
+    """A `Refs #N` without a `left:` note stays open after the merge, but nobody can see what is left."""
+    return [f"WARN: #{n} is named only with `Refs #{n}` and has no `left: <what>` note: it stays open after the merge; "
+            f"add `Refs #{n} (left: <what>)`, or `Closes #{n}` if the PR fully fixes it"
+            for n, note in partial.items() if note == NO_LEFT]
 
 
 def pr_body_main(job_id):
@@ -825,11 +849,12 @@ def pr_body_main(job_id):
         out.append("NOTE: the PR text did not close " + ", ".join(f"#{n}" for n in missing)
                    + f" with a closing keyword: added a `{link} #N` line for each")
     out += [f"PARTIAL: #{n}: {note}" for n, note in partial.items()]
+    out += unmarked_warnings(partial)
     print("\n".join(out))
     return 0
 
 
-def closes_main(job_id, path):
+def closes_main(job_id, path, strict=False):
     """`--closes <job-id> [<file>]`: check a PR/MR body (default <job>/pr-body.md): exit 1 and name
     the issues of the job that it neither closes nor marks partial."""
     job_dir = os.path.join(HERE, "jobs", job_id)
@@ -845,7 +870,12 @@ def closes_main(job_id, path):
         print("CLOSES: MISSING " + ", ".join(f"#{n}" for n in missing)
               + " (one closing keyword line per issue, e.g. `Closes #N`; partial work: `Refs #N (left: <what>)`)")
         return 1
-    print("CLOSES: OK" + (" (partial: " + ", ".join(f"#{n}" for n in partial) + ")" if partial else ""))
+    warns = unmarked_warnings(partial)
+    if warns and strict_partial(flag=strict):
+        print("CLOSES: UNMARKED " + ", ".join(f"#{n}" for n, v in partial.items() if v == NO_LEFT)
+              + " (strict: every `Refs #N` needs a `left: <what>` note)")
+        return 1
+    print("\n".join(["CLOSES: OK" + (" (partial: " + ", ".join(f"#{n}" for n in partial) + ")" if partial else "")] + warns))
     return 0
 
 
@@ -857,9 +887,10 @@ def main():
             sys.exit(__doc__)
         sys.exit(pr_body_main(sys.argv[2]))
     if sys.argv[1] == "--closes":
-        if len(sys.argv) not in (3, 4):
+        args = [a for a in sys.argv[2:] if a != "--strict"]
+        if len(args) not in (1, 2):
             sys.exit(__doc__)
-        sys.exit(closes_main(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None))
+        sys.exit(closes_main(args[0], args[1] if len(args) > 1 else None, strict="--strict" in sys.argv))
     if sys.argv[1] == "--validate":
         if len(sys.argv) not in (3, 4):
             sys.exit(__doc__)

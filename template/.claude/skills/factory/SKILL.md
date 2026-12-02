@@ -241,6 +241,8 @@ Then (also when there were no issues to start) run `.factory/job adoptable`: `AD
 open PRs/MRs by allowed authors with a merge conflict and no job; report them in one line with
 `/factory adopt <nr>` (with `adopt_conflicting: true` the script adopted them already, `ACTION: adopted`: drive each
 block it printed, as in `commands/adopt.md`).
+Open PRs/MRs by a dependency-update bot that all fail the same secret-gated check are no rework: read
+`commands/sync.md` (**Bot PRs that fail on a secret**).
 Without `config.issues`, take the first unchecked item (`- [ ]`) in `.factory/backlog.md`,
 check it (`- [x] … (job <id>)`) and run `/factory <that item>`.
 

@@ -429,6 +429,11 @@ fails on infrastructure again, the result is `VALIDATE: INFRA <reason>`: `needs-
 round and no escalation. For a `pr-open` job, `.factory/ci` does the same once per failed set of jobs.
 A failing test is always a code failure.
 
+**Bot PRs that fail on a secret.** When every open dependency-bot PR fails the same check and that check
+needs a repository secret bot runs do not get (a scan token; on GitHub Dependabot reads its own secret
+store), the PR/MR sweep treats it as infrastructure (secret access), not a rework: one line to the human
+naming the setting to change, no retries, no repeat (`commands/sync.md`).
+
 **Resume after a pause.** In `validate.mode: ci` the PR/MR exists before delivery, while the job
 is still at `review`, `build` or `needs-human`. `job prs` used to ask the forge only about
 `pr-open` jobs. After a 9-hour pause it reported "0 open MRs" in example-service while !125 and !123

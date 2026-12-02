@@ -451,7 +451,7 @@ REGISTRY_PATTERNS = re.compile(
     r"error pushing|failed to push|push access denied|denied: requested access to the resource is denied|"
     r"unauthorized: authentication required|toomanyrequests|blob upload (?:unknown|invalid)|"
     r"received unexpected HTTP status: 5\d\d|error parsing HTTP 5\d\d|"
-    r"(?:cr\.registry\.example|harbor)\S*.*\b(?:denied|unauthorized|error|failed)\b", re.I)
+    r"(?:\bcr\.\w|registry|harbor)\S*.*\b(?:denied|unauthorized|error|failed)\b", re.I)
 TEST_FAILED = re.compile(r"\b[1-9]\d* (?:failed|errors?)\b|^FAILED\b|^E {3}|^\s*Tests?:.*\b[1-9]\d* failed|"
                          r"npm ERR! Test failed|^--- FAIL\b|test result: FAILED", re.I | re.M)
 # GitLab's own failure_reason values that never come from the code

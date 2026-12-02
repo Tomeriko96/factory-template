@@ -432,7 +432,7 @@ A failing test is always a code failure.
 **Resume after a pause.** In `validate.mode: ci` the PR/MR exists before delivery, while the job
 is still at `review`, `build` or `needs-human`. `job prs` used to ask the forge only about
 `pr-open` jobs. After a 9-hour pause it reported "0 open MRs" in example-service while !125 and !123
-were open: their validations had failed on an platform preview outage before delivery. One job was at
+were open: their validations had failed on a preview outage before delivery. One job was at
 `needs-human`, the other had started a round-2 build on a green MR. `job prs` (and so
 `/factory status` and `/factory sync`) now reads the MR state from the forge for every unfinished job
 with a PR/MR, or with a pushed branch that has one, and reports it as
@@ -616,7 +616,7 @@ code continues as `light`.
 
 **Effort labels.** Besides `factory:docs|light|full`, a label can mark an issue as small. By default
 `easy` and `good first issue` (any case) set `light` with a **sonnet** builder (at the light builder's
-`medium` effort). Before this, example-app #324 (`easy`) ran `full` with opus builders at
+`medium` effort). Before this, example-app #321 (`easy`) ran `full` with opus builders at
 xhigh. A label sets the effort in both directions: `/factory issue <nr>` (default `full`) and a triage
 plan that says `full` both yield `light` for an `easy` issue. Labels on one issue: the highest mode
 wins, so `easy` + `factory:full` is `full`. The builder pin only holds while the job is `light` or

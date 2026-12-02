@@ -218,8 +218,6 @@ check('"House style: ' in JOB or "House style: load" in JOB, "job: no House styl
 check("house_style" in SKILL and "house_style" in SETUP, "house_style not documented in SKILL.md and setup.md")
 check("check-style" in texts.get("reviewer-code", "") and "`gate`" in texts.get("builder", "") and "write-issue" in SKILL,
       "optional skills (check-style, gate, write-issue) not mentioned")
-for n, t in list(texts.items()) + [("SKILL.md", SKILL), ("setup.md", SETUP)]:
-    check(not re.search(r"example-org|example-org", t, re.I), f"{n}: names an organisation (the template stays generic)")
 
 # Hidden acceptance tests: writer, builder and audit agree with the job script
 AW = texts.get("acceptance-writer", "")

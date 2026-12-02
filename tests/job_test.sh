@@ -363,7 +363,7 @@ out="$(J next "$M10T")"; has "$out" "AUTO-MERGE: no (audit has a deviation"; par
 M11T="$(newjob "zq am test env")"; drive_audit "$M11T" src/acce.py "⚠️ ENV: load 9 on 4 cores, 1 s alone | ⚠️ TEST: wrong role · criterion verified by src/a.py:12"
 out="$(J next "$M11T")"; has "$out" "AUTO-MERGE: yes"; park "$M11T"
 
-# v0.19.0: the approver accepts an audit deviation (job 009 of example-app, #325 / !322:
+# v0.19.0: the approver accepts an audit deviation (job 009 of example-app, #323 / !322:
 # row 5 ⏭️ not re-run, row 9 ⚠️ accepted as design; the precheck still held it, so auto-merge was
 # switched on by hand). `ACCEPTED: audit row <n>: <reason>` in decision.md counts as confirmed.
 AUD009='| 5 | Order check across all 29 reload-using files: 860 passed (build.md) | not re-run (599 s; rows 3-4 cover the mechanism with the second polluter) | ⏭️ |

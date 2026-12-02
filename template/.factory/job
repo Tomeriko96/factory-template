@@ -814,9 +814,29 @@ def diff_base(job):
     return pick
 
 
+LANG_RE = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
+
+
+def language():
+    """config.language: the BCP 47 tag (`en`, `nl`, `pt-BR`) of the language the factory's agents write
+    forge text in. Missing or not a tag → `en`."""
+    v = config().get("language")
+    return v.strip() if isinstance(v, str) and LANG_RE.match(v.strip()) else "en"
+
+
+def language_line():
+    """The `Language:` line of every agent prompt; "" for the default `en` (the agents' own rules say English)."""
+    lang = language()
+    if lang.lower() == "en":
+        return ""
+    return (f"Language: {lang}. Write what appears on the forge in this language: issues, the PR/MR title and body "
+            f"(the `## PR` section), comments and status lines. Commits keep the repo's convention; factory files "
+            f"(spec, reviews, decision) stay English; text inside an existing file stays in that file's language.\n")
+
+
 def paths(job):
     text = (f"Repo: {REPO}\nWorktree: {job['worktree']}\nJob: {jdir(job['id'])}\n"
-            f"Base: {job['base']}\nBranch: {job['branch']}\nTmp: {tmp_prefix(job)}\n")
+            f"Base: {job['base']}\nBranch: {job['branch']}\nTmp: {tmp_prefix(job)}\n" + language_line())
     wt, base = job.get("worktree"), job.get("base")
     if wt and base and os.path.isdir(wt):
         db = diff_base(job)

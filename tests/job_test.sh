@@ -1108,6 +1108,17 @@ code = [b for b in blocks if "AGENT: factory-reviewer-code" in b]
 assert ux and "House style: " in ux[0] and code and "House style" not in code[0], blocks
 PY
 park "$H2"; park "$H"
+
+# ---------- language: config.language adds a Language: line to the agent prompts ----------
+scenario=language
+L0="$(newjob --mode light "zq lang0")"; echo SPEC > "$(jd "$L0")/spec.md"
+out="$(J next "$L0")"; lacks "$out" "Language:"; J fail "$L0" x >/dev/null
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["language"]="nl"; json.dump(c, open(".factory/config.json","w"))'
+L1="$(newjob --mode light "zq lang1")"; echo SPEC > "$(jd "$L1")/spec.md"
+out="$(J next "$L1")"; has "$out" "Language: nl. Write what appears on the forge in this language"; J fail "$L1" x >/dev/null
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["language"]="nl; rm -rf /"; json.dump(c, open(".factory/config.json","w"))'
+L2="$(newjob --mode light "zq lang2")"; echo SPEC > "$(jd "$L2")/spec.md"
+out="$(J next "$L2")"; lacks "$out" "Language:"; lacks "$out" "rm -rf"; J fail "$L2" x >/dev/null
 cp "$T/config.rt" .factory/config.json
 
 # ---------- hidden acceptance tests: written after the spec, before the build; only the audit sees them ----------

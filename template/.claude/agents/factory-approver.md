@@ -81,7 +81,7 @@ public API, an export format or user-visible behaviour, a migration or data chan
 you could not turn into REWORK or ESCALATE. Do not add it by habit: it costs a human step.
 
 With MERGE, end with a `## PR` section that the orchestrator uses as the PR/MR, in
-English:
+English (or the language of the `Language:` line of your prompt, if it has one):
 
 ```markdown
 ## PR

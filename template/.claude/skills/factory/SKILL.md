@@ -18,8 +18,11 @@ factory never pushes anything but `factory/<job-id>` branches, never merges a PR
 (it may only switch on the forge's auto-merge, and only when `delivery.auto_merge` is set)
 and never edits tracked files outside a job branch.
 
-**Language:** factory artifacts, reports, commit messages and PR/MR text are always in
-English. Changes *inside* existing human-facing text (a Dutch README, UI copy, docs)
+**Language:** factory artifacts, reports and commit messages are in English (commits: the repo's
+convention). What the factory's agents write on the forge (issues, PR/MR titles and bodies,
+comments, status lines) is in `config.language` (a tag such as `en`, `nl`; default `en`); the
+agents get it as a `Language:` line, and you use it for the issues, comments and status lines you
+write yourself. Changes *inside* existing human-facing text (a Dutch README, UI copy, docs)
 follow the language of that file, so it does not end up mixed.
 
 ## Config

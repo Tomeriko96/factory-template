@@ -212,12 +212,13 @@ reviewers serve the same worktree at the same time, each on its own port, so def
   "issues": { "allowed_authors": ["<login>"], "skip_labels": ["blocked", "wontfix", "factory:in-progress"], "report": false, "link": "Closes", "close_on_merge": true },
   "delivery": { "mode": "pr", "remote": "origin", "draft": false, "auto_merge": false },
   "limits": { "active_jobs": 3, "open_prs": 5 },
+  "language": "en",
   "reviewer_paths": { "privacy": ["<personal-data globs>"] },
   "docs": { "rules": [{ "code": ["src/**/config*.py"], "docs": ["docs/configuratie*.md", "README.md"], "why": "config keys" }] }
 }
 ```
 
-(`reviewer_paths` only when needed; leave it out otherwise. `docs` only with the rules the user confirmed.) Keep `house_style` and `routing`
+(`language`: ask which language the team writes issues and PRs in, default `en`; `reviewer_paths` only when needed; leave it out otherwise. `docs` only with the rules the user confirmed.) Keep `house_style` and `routing`
 from an existing config.json as they are; never add them yourself (both are set by whoever
 runs the factory, see SKILL.md). Check that every name in `reviewers` has `.claude/agents/factory-reviewer-<name>.md`.
 

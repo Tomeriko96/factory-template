@@ -62,3 +62,18 @@ Runs automatically, check **and** fix: at the end of every delivery, on every `s
 and whenever you notice that a PR/MR got merged (every merge can make the other open
 PRs/MRs conflict: then run it for all other jobs at `pr-open`). Jobs that are not
 checked for a while (nobody calls `status`) are caught by `/loop 10m /factory sync`.
+
+### Bot PRs that fail on a secret
+
+When you look over the open PRs/MRs (at the start, after a merge, when `/factory next` finds nothing),
+a dependency-update bot (Dependabot, Renovate) PR whose CI fails is not a rework candidate when
+**every** open bot PR fails the **same check** and that check needs a repository secret the bot's runs do
+not get (a code-quality or coverage scan token, a deploy key, a registry password). Dependabot runs read
+Dependabot secrets, not Actions secrets, and PRs from forks get none. The code is not at fault, and no
+retry helps. Classify it as infrastructure (secret access), say it **once** in one line, and tell the
+human which setting to change, for example:
+`bot PRs #12, #14 all fail "quality-scan": it needs QUALITY_TOKEN, which bot runs do not get: add it under Settings → Secrets → Dependabot (or make the check skip bot PRs)`.
+Do not rework, retry or adopt those PRs, and do not repeat the line each sweep until the set of failing
+checks changes. How to tell: the failing job log says the variable is empty/missing or the token is
+unauthorized, the same job name fails on every bot PR, and it passes on a PR by a human. A bot PR that
+fails a different check, or a test, is judged on its own.

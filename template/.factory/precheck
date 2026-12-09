@@ -802,6 +802,20 @@ def unmarked_warnings(partial):
             for n, note in partial.items() if note == NO_LEFT]
 
 
+def leftover_count(path):
+    """Items in the `## Leftovers` section of decision.md (bullets, else the text as one; `None.` = 0)."""
+    try:
+        text = open(path, errors="replace").read()
+    except OSError:
+        return 0
+    m = re.search(r"^## Leftovers[ \t]*$(.*?)(?=^#{1,2} |\Z)", text, re.M | re.S)
+    lines = [x.strip() for x in (m.group(1) if m else "").splitlines()]
+    lines = [x for x in lines if x and not re.match(r"^(Closes|Refs) #\d+", x)]
+    bullet = re.compile(r"^([-*]|\d+[.)])\s+")
+    items = [bullet.sub("", x) for x in lines if bullet.match(x)] or ([" ".join(lines)] if lines else [])
+    return len([i for i in items if i.strip(" .*_`").lower() not in ("", "none", "nothing", "n/a")])
+
+
 def pr_body_main(job_id):
     """`--pr-body <job-id>`: write <job>/pr-body.md from the PR text of the job (its `## PR` section)
     with one `<issues.link> #N` line per issue it fully fixes (the bundle issue and every member), a
@@ -836,6 +850,10 @@ def pr_body_main(job_id):
     if held:   # delivery.auto_merge_held: auto-merge is on although the factory would hold it; say why here
         lines += [HELD_HEADING, "", "Auto-merge is on (`delivery.auto_merge_held`), although the factory would "
                   "have held this PR/MR for a human:", ""] + [f"- {h}" for h in held] + [""]
+    if src == "decision.md" and (cfg.get("issues") or {}).get("leftover_issues") is not True:
+        n = leftover_count(os.path.join(job_dir, "decision.md"))
+        if n:   # nothing turns them into issues: whoever merges sees that nobody tracks them
+            lines += [f"Leftovers: {n} (not tracked: `issues.leftover_issues` is off)", ""]
     text = "\n".join(lines).rstrip() + "\n"
     if FOOTER not in text:
         text += "\n" + FOOTER + "\n"

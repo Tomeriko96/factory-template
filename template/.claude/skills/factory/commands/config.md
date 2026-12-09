@@ -31,6 +31,10 @@ Part of the factory skill: SKILL.md's rules apply here too. Moved out of SKILL.m
   not written in English (e.g. `["rest"]` makes `Refs #N (rest: the export)` count like
   `(left: …)`); `left` always counts. `issues.strict_partial` (default `false`): `true` makes
   `precheck --closes` fail on a `Refs #N` without such a note (else it only warns).
+  `issues.leftover_issues` (default `false`): `true` makes `.factory/job delivered <id> pr-open` open one
+  issue per item under `## Leftovers` in `decision.md`, each with `Refs #<job issues>`, skipping a title
+  an open issue already has; `issues.leftover_label` (optional) puts that label on them. With `false`
+  it prints `LEFTOVERS: <n> (not tracked …)` and the PR/MR body says so.
 - `language` (optional, default `en`): the language, as a tag (`en`, `nl`, `pt-BR`), of the text the
   factory's agents write on the forge: issues, PR/MR titles and bodies, comments and status lines.
   `.factory/job` adds a `Language:` line to every agent prompt when it is not `en`; anything that is not

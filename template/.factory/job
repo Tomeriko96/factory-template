@@ -1983,6 +1983,7 @@ def cmd_delivered(args):
         out.main.append(f"DONE: {stage}" + (f" {job['pr_url']}" if stage == "pr-open" else ""))
         if stage == "pr-open":
             out.main.append("NEXT: run the conflict check of /factory sync on it (base may have moved)")
+            leftover_step(job, out)
     return with_job(jid, fn)
 
 
@@ -2620,19 +2621,98 @@ def post_merge_issues(text):
     return out
 
 
-def forge_create_issue(title, body):
+def forge_create_issue(title, body, label=None):
     """(issue number, None) or (None, error): open an issue as the logged-in user."""
     forge = config().get("forge")
     if forge == "github" and shutil.which("gh"):
-        r = run(["gh", "issue", "create", "--title", title, "--body", body], timeout=60)
+        r = run(["gh", "issue", "create", "--title", title, "--body", body] + (["--label", label] if label else []),
+                timeout=60)
         m = re.search(r"/issues/(\d+)", r.stdout or "")
         return (int(m.group(1)), None) if r.returncode == 0 and m else \
             (None, ((r.stderr or r.stdout or "").strip().splitlines() or ["failed"])[0][:160])
     if forge == "gitlab" and shutil.which("glab"):
         x, err = forge_json(["glab", "api", "-X", "POST", "projects/:id/issues", "-f", f"title={title}",
-                             "-f", f"description={body}"])
+                             "-f", f"description={body}"] + (["-f", f"labels={label}"] if label else []))
         return (int(x["iid"]), None) if isinstance(x, dict) and x.get("iid") else (None, err or "no iid")
     return None, f"no forge CLI for config.forge {forge!r}"
+
+
+BULLET = re.compile(r"^([-*]|\d+[.)])\s+")
+
+
+def leftover_items(text):
+    """The non-empty items of the `## Leftovers` section of decision.md: one per bullet (`-`, `*`, `1.`),
+    or the whole text as one item when it has no bullets. `None.` and an empty section give []."""
+    m = re.search(r"^## Leftovers[ \t]*$(.*?)(?=^#{1,2} |\Z)", text or "", re.M | re.S)
+    lines = [x.strip() for x in (m.group(1) if m else "").splitlines()]
+    lines = [x for x in lines if x and not re.match(r"^(Closes|Refs) #\d+", x)]
+    items = []
+    if any(BULLET.match(x) for x in lines):
+        for x in lines:
+            if BULLET.match(x):
+                items.append(BULLET.sub("", x))
+            elif items:
+                items[-1] += " " + x
+    elif lines:
+        items = [" ".join(lines)]
+    return [i for i in items if i.strip(" .*_`").lower() not in ("", "none", "nothing", "n/a")]
+
+
+def forge_open_titles():
+    """(set of open issue titles, None) or (None, error)."""
+    forge = config().get("forge")
+    if forge == "github" and shutil.which("gh"):
+        x, err = forge_json(["gh", "issue", "list", "--state", "open", "--limit", "200", "--json", "title"])
+    elif forge == "gitlab" and shutil.which("glab"):
+        x, err = forge_json(["glab", "issue", "list", "--per-page", "100", "--output", "json"])
+    else:
+        return None, f"no forge CLI for config.forge {forge!r}"
+    if not isinstance(x, list):
+        return None, err or "not a list"
+    return {str(i.get("title") or "").strip() for i in x if isinstance(i, dict)}, None
+
+
+def leftover_step(job, out):
+    """After `delivered pr-open`: print `LEFTOVERS: <n>` and the items of decision.md's Leftovers. With
+    issues.leftover_issues true, open one issue per item (Refs the job's issues, issues.leftover_label),
+    skipping a title an open issue already has; otherwise say they are not tracked."""
+    p = os.path.join(jdir(job["id"]), "decision.md")
+    items = leftover_items(open(p, errors="replace").read()) if os.path.exists(p) else []
+    if not items:
+        return
+    icfg = config().get("issues") or {}
+    track = icfg.get("leftover_issues") is True
+    out.main.append(f"LEFTOVERS: {len(items)}" + ("" if track else " (not tracked: issues.leftover_issues is off)"))
+    out.main += [f"LEFTOVER: {i[:200]}" for i in items]
+    if not track:
+        return
+    done = job.setdefault("leftover_issues", {})
+    titles, err = forge_open_titles()
+    if titles is None:
+        out.main.append(f"ERROR-ISSUE: {job['id']}: could not list open issues ({err}); "
+                        f".factory/job delivered {job['id']} pr-open tries again")
+        return
+    label = icfg.get("leftover_label") or None
+    refs = "".join(f"\nRefs #{n}" for n in job_issues(job))
+    for item in items:
+        title = re.sub(r"\s+", " ", item).strip()[:120]
+        if title in done or title in titles:
+            out.main.append(f"SKIPPED: leftover \"{title}\": "
+                            + (f"already #{done[title]}" if title in done else "an open issue has that title"))
+            continue
+        body = (item + "\n" + refs + f"\n\nLeftover of the factory's job {job['id']} ({job.get('pr_url') or 'its PR/MR'}): "
+                "a follow-up the approver did not count as blocking.\n\n"
+                "🤖 Generated with [Claude Code](https://claude.com/claude-code)\n")
+        nr, err = forge_create_issue(title, body, label)
+        if nr is None and label:
+            out.main.append(f"WARN: {job['id']}: label {label!r} failed ({err}); filing without it")
+            nr, err = forge_create_issue(title, body)
+        if nr is None:
+            out.main.append(f"ERROR-ISSUE: {job['id']}: filing \"{title}\" failed ({err}); "
+                            f".factory/job delivered {job['id']} pr-open tries again")
+            continue
+        done[title] = nr
+        out.main.append(f"FILED: #{nr} {title} (leftover of {job['id']})")
 
 
 def post_merge_step(job, out):

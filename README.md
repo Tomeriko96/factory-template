@@ -469,6 +469,13 @@ nobody can see what is left, so say it, or close the issue if the PR fixes it. `
 `issues.strict_partial: true`) turns the warning into `CLOSES: UNMARKED #N` and exit 1. Notes in
 another language count when `issues.left_markers` lists their word (`["rest"]` for `(rest: …)`).
 
+**Leftovers.** Non-blocking findings and follow-ups the spec asked for end up under `## Leftovers` in
+`decision.md` and in the PR/MR body. After `job delivered <id> pr-open` the script prints
+`LEFTOVERS: <n>` and the items. By default (`issues.leftover_issues: false`) that is all: they are
+"not tracked", and the PR/MR body says so. With `issues.leftover_issues: true` it opens one issue per
+item (`Refs #<job issues>`, label `issues.leftover_label` when set) and skips an item whose title an open
+issue already has, so a repeat run never duplicates.
+
 Once the forge confirms a job's PR/MR is merged, `.factory/job close-issues <id>` (run by
 `job prs`) checks each issue of the job and closes the ones the forge left open, with the comment
 `Fixed in !N (<sha>)`, or reports the one left open on purpose (`LEFT-OPEN: #N: partial, left: …`)
@@ -570,7 +577,7 @@ scripts read (followed through the Python AST) must be documented here or in `co
   a final error, `|| true` in scripts and CI, and untested error paths; each finding names
   `path:line` and the failure scenario. Our own checklist; the idea is credited in NOTICE.
 - **Severity.** Findings are `[blocking]` or `[non-blocking]`; only blocking findings
-  trigger another round. Non-blocking ones end up as Leftovers in `decision.md`.
+  trigger another round. Non-blocking ones end up as Leftovers in `decision.md` (tracked as issues with `issues.leftover_issues`).
 - **Everything in English.** Artifacts, reports and commit messages.
 
 ## Issues: triage, bundles and effort

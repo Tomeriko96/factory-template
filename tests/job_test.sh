@@ -2114,6 +2114,57 @@ D7="$(newjob "zq docs bad")"; drivemany "$D7" src/d.py
 pc="$(cat "$(jd "$D7")/precheck.md")"; first "$pc" "PRECHECK: CLEAN"; has "$pc" "docs.rules[0] needs non-empty"; park "$D7"
 cp "$T/config.docs" .factory/config.json
 
+# ---------- leftovers of decision.md become issues (issues.leftover_issues) ----------
+scenario=leftovers
+FF="$T/forge-left"; mkdir -p "$T/bin4" "$FF"; export PATH="$T/bin4:$PATH" FF
+echo 900 > "$FF/next_issue"; echo '[{"title": "Already open follow-up"}]' > "$FF/open.json"
+cat > "$T/bin4/gh" <<'SH'
+#!/usr/bin/env bash
+echo "gh $*" >> "$FF/calls"
+case "$1 $2" in
+  "issue list") cat "$FF/open.json" ;;
+  "issue create") n="$(cat "$FF/next_issue")"; echo $((n + 1)) > "$FF/next_issue"; echo "https://github.com/o/r/issues/$n" ;;
+  *) echo "fake gh: $*" >&2; exit 1 ;;
+esac
+SH
+chmod +x "$T/bin4/gh"
+cp .factory/config.json "$T/config.left"
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["forge"]="github"; c["issues"]={"link": "Closes"}; json.dump(c, open(".factory/config.json","w"))'
+# lj <issue> <leftovers text>: a job at deliver whose decision.md has that Leftovers section
+lj() {
+  local id; id="$(newjob --issue "$1" "zq leftovers $1")"
+  python3 - "$R/.factory/jobs/$id/job.json" <<'PY'
+import json, sys
+j = json.load(open(sys.argv[1])); j["stage"] = "deliver"; json.dump(j, open(sys.argv[1], "w"))
+PY
+  printf 'DECISION: MERGE\n\n## Leftovers\n%s\n\nCloses #%s\n' "$2" "$1" > "$(jd "$id")/decision.md"
+  echo "$id"
+}
+# off (the default): two leftovers are listed and warned about, nothing is filed
+L1="$(lj 951 $'- Run the live measurement on #1304\n- Add the missing assertion in test_x\n  (second line)')"
+: > "$FF/calls"; out="$(J delivered "$L1" pr-open --pr-url https://example.test/pr/90)"
+has "$out" "LEFTOVERS: 2 (not tracked"; has "$out" "LEFTOVER: Run the live measurement on #1304"
+has "$out" "LEFTOVER: Add the missing assertion in test_x (second line)"; lacks "$out" "FILED"
+grep -q "issue create" "$FF/calls" && bad "an issue was filed with leftover_issues off" || ok
+# none: nothing printed, nothing filed
+L0="$(lj 950 'None.')"; out="$(J delivered "$L0" pr-open --pr-url https://example.test/pr/89)"; lacks "$out" "LEFTOVERS"
+# on, with a label: one issue per leftover, Refs the job's issue, a duplicate title skipped
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["issues"].update(leftover_issues=True, leftover_label="follow-up"); json.dump(c, open(".factory/config.json","w"))'
+L2="$(lj 952 $'- Run the live measurement on #1304\n- Already open follow-up')"
+: > "$FF/calls"; out="$(J delivered "$L2" pr-open --pr-url https://example.test/pr/91)"
+has "$out" "LEFTOVERS: 2"; has "$out" "FILED: #900 Run the live measurement on #1304"
+has "$out" "SKIPPED: leftover \"Already open follow-up\""
+[ "$(grep -c 'issue create' "$FF/calls")" = 1 ] && ok || bad "want 1 issue create: $(cat "$FF/calls")"
+grep -qF -- "--label follow-up" "$FF/calls" && ok || bad "no label: $(cat "$FF/calls")"
+grep -qF "Refs #952" "$FF/calls" && ok || bad "no Refs line: $(cat "$FF/calls")"
+field "$L2" "j['leftover_issues']" "{'Run the live measurement on #1304': 900}"
+# a repeat run does not duplicate
+: > "$FF/calls"; out="$(J delivered "$L2" pr-open --pr-url https://example.test/pr/91)"; lacks "$out" "FILED"
+grep -q "issue create" "$FF/calls" && bad "a repeat run filed again" || ok
+# the PR body says "not tracked" only while the key is off
+"$R/.factory/precheck" --pr-body "$L2" >/dev/null 2>&1; lacks "$(cat "$(jd "$L2")/pr-body.md" 2>/dev/null)" "not tracked"
+cp "$T/config.left" .factory/config.json
+
 # ---------- input checks and concurrency ----------
 scenario=input
 first "$(J next '../../etc')" "ERROR: not a job id"

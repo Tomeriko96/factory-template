@@ -995,34 +995,34 @@ scenario=routing
 L="$(newjob --mode light "zq ladder")"
 out="$(J next "$L" --respawn)"; has "$out" "AGENT: factory-spec-writer"; has "$out" "MODEL: sonnet"; has "$out" "EFFORT: medium"
 echo SPEC > "$(jd "$L")/spec.md"
-out="$(J next "$L")"; has "$out" "MODEL: opus"; has "$out" "EFFORT: medium"; lacks "$out" "ESCALATED"   # light builder
+out="$(J next "$L")"; has "$out" "MODEL: sonnet"; has "$out" "EFFORT: medium"; lacks "$out" "ESCALATED"   # light builder
 build "$L" 1; J next "$L" >/dev/null
 out="$(J reviewers "$L" code,security)"; b="$(blk "$out" factory-reviewer-security)"   # app.py: no floor class
 has "$b" "MODEL: sonnet"; has "$b" "EFFORT: medium"; lacks "$b" "FLOOR:"; has "$(blk "$out" factory-reviewer-code)" "MODEL: sonnet"
 review "$L" 1 code CHANGES; review "$L" 1 security PASS
 out="$(J next "$L")"; has "$out" "EFFORT: high"; has "$out" "ESCALATED: +1 step (round 1: CHANGES from code)"
-has "$out" "opus/medium -> opus/high"
+has "$out" "sonnet/medium -> sonnet/high"
 build "$L" 2; J next "$L" >/dev/null; J reviewers "$L" code,security >/dev/null
 review "$L" 2 code CHANGES; review "$L" 2 security PASS
-out="$(J next "$L")"; has "$out" "EFFORT: xhigh"; has "$out" "ESCALATED: +2 steps"; has "$out" "opus/high -> opus/xhigh"
+out="$(J next "$L")"; has "$out" "EFFORT: xhigh"; has "$out" "ESCALATED: +2 steps"; has "$out" "sonnet/high -> sonnet/xhigh"
 field "$L" "j['escalation']['builder']['steps']" 2
 python3 -c "import json; rows=[json.loads(l) for l in open('$R/.factory/metrics.jsonl')]; \
 r=[x for x in rows if x['job']=='$L' and x['event']=='spawn' and x['agent']=='factory-builder']; \
 assert [(x['effort'], x['escalation']) for x in r]==[('medium',0),('high',1),('xhigh',2)], r" && ok || bad "ladder metrics"
 park "$L"
-# A full builder (base opus/high) escalates once to xhigh (the default cap), then stays there
+# A full builder (base sonnet/high) escalates to xhigh, then to opus/xhigh (the default cap), then stays there
 FL="$(newjob "zq ladder full")"; echo SPEC > "$(jd "$FL")/spec.md"
-out="$(J next "$FL")"; has "$out" "MODEL: opus"; has "$out" "EFFORT: high"; lacks "$out" "ESCALATED"
+out="$(J next "$FL")"; has "$out" "MODEL: sonnet"; has "$out" "EFFORT: high"; lacks "$out" "ESCALATED"
 build "$FL" 1; J next "$FL" >/dev/null; J reviewers "$FL" code,security >/dev/null
 review "$FL" 1 code CHANGES; review "$FL" 1 security PASS
-out="$(J next "$FL")"; has "$out" "EFFORT: xhigh"; has "$out" "ESCALATED: +1 step"; has "$out" "opus/high -> opus/xhigh"
+out="$(J next "$FL")"; has "$out" "MODEL: sonnet"; has "$out" "EFFORT: xhigh"; has "$out" "ESCALATED: +1 step"; has "$out" "sonnet/high -> sonnet/xhigh"
 build "$FL" 2; J next "$FL" >/dev/null; J reviewers "$FL" code,security >/dev/null
 review "$FL" 2 code CHANGES; review "$FL" 2 security PASS
-out="$(J next "$FL")"; has "$out" "already at the ladder's cap (opus/xhigh)"; has "$out" "EFFORT: xhigh"; lacks "$out" "-> opus"
-field "$FL" "j['escalation']['builder']['steps']" 1
+out="$(J next "$FL")"; has "$out" "MODEL: opus"; has "$out" "EFFORT: xhigh"; has "$out" "ESCALATED: +2 steps"; has "$out" "sonnet/xhigh -> opus/xhigh"
+field "$FL" "j['escalation']['builder']['steps']" 2
 python3 -c "import json; rows=[json.loads(l) for l in open('$R/.factory/metrics.jsonl')]; \
 r=[x for x in rows if x['job']=='$FL' and x['event']=='spawn' and x['agent']=='factory-builder']; \
-assert [(x['effort'], x['escalation']) for x in r]==[('high',0),('xhigh',1),('xhigh',1)], r" && ok || bad "full ladder metrics: one real step, none at the cap"
+assert [(x['effort'], x['escalation']) for x in r]==[('high',0),('xhigh',1),('xhigh',2)], r" && ok || bad "full ladder metrics: sonnet/high, sonnet/xhigh, opus/xhigh"
 park "$FL"
 # BUILD: BLOCKED: one retry one step up, then needs-human as before
 K="$(newjob --mode light "zq blocked")"; echo SPEC > "$(jd "$K")/spec.md"; J next "$K" >/dev/null
@@ -1032,15 +1032,19 @@ has "$out" "ESCALATED: +1 step (BUILD: BLOCKED in round 1)"; has "$out" "build-b
 exists "$(jd "$K")/round-1/build-blocked-1.md"; field "$K" "j['round']" 0
 printf 'BUILD: BLOCKED - needs a product decision\n' > "$(jd "$K")/round-1/build.md"
 out="$(J next "$K")"; first "$out" "DONE: needs-human: builder blocked in round 1: needs a product decision"
-# A full builder blocked is retried once at xhigh too; at the cap (configured opus/high) it goes to needs-human at once
+# A full builder blocked is retried once at xhigh too; at the cap (configured sonnet/high) it goes to needs-human at once
 F="$(newjob "zq blocked full")"; echo SPEC > "$(jd "$F")/spec.md"; J next "$F" >/dev/null
 mkdir -p "$(jd "$F")/round-1"; printf 'BUILD: BLOCKED - x\n' > "$(jd "$F")/round-1/build.md"
 out="$(J next "$F")"; has "$out" "EFFORT: xhigh"; has "$out" "ESCALATED: +1 step (BUILD: BLOCKED in round 1)"; park "$F"
 cp .factory/config.json "$T/config.cap"
-python3 -c 'import json; c=json.load(open(".factory/config.json")); c["routing"]={"cap": {"model": "opus", "effort": "high"}}; json.dump(c, open(".factory/config.json","w"))'
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["routing"]={"cap": {"model": "sonnet", "effort": "high"}}; json.dump(c, open(".factory/config.json","w"))'
 F2="$(newjob "zq blocked capped")"; echo SPEC > "$(jd "$F2")/spec.md"; J next "$F2" >/dev/null
 mkdir -p "$(jd "$F2")/round-1"; printf 'BUILD: BLOCKED - x\n' > "$(jd "$F2")/round-1/build.md"
 first "$(J next "$F2")" "DONE: needs-human: builder blocked in round 1"
+# a cap of sonnet/high leaves a full sonnet/high builder nowhere to go: no raise, a note
+F3="$(newjob "zq capped full")"; echo SPEC > "$(jd "$F3")/spec.md"; J next "$F3" >/dev/null; build "$F3" 1; J next "$F3" >/dev/null
+J reviewers "$F3" code,security >/dev/null; review "$F3" 1 code CHANGES; review "$F3" 1 security PASS
+out="$(J next "$F3")"; has "$out" "already at the ladder's cap (sonnet/high)"; has "$out" "MODEL: sonnet"; has "$out" "EFFORT: high"; lacks "$out" "ESCALATED"; park "$F3"
 cp "$T/config.cap" .factory/config.json
 # docs builder: sonnet/low; config.routing overrides per agent (and per mode), escalate false switches the ladder off
 cp .factory/config.json "$T/config.rt"
@@ -1994,7 +1998,7 @@ echo SPEC > "$(jd "$E5")/spec.md"; J next "$E5" >/dev/null; buildnew "$E5" packa
 out="$(J next "$E5")"; has "$out" "MODE: full"; has "$out" "effort label's builder model no longer applies"
 field "$E5" "j['mode'], 'builder_model' in j" "full False"
 J reviewers "$E5" security,code,audit >/dev/null; review "$E5" 1 code CHANGES; review "$E5" 1 security PASS; review "$E5" 1 audit PASS
-out="$(J next "$E5")"; has "$out" "Build round 2."; has "$out" "MODEL: opus"; park "$E5"
+out="$(J next "$E5")"; has "$out" "Build round 2."; has "$out" "MODEL: sonnet"; park "$E5"
 # effort.labels replaces the defaults: `klein` -> light (no builder pin), `easy` no longer counts
 python3 -c 'import json; c=json.load(open(".factory/config.json")); c["effort"]={"labels": {"klein": "light"}}; json.dump(c, open(".factory/config.json","w"))'
 J triage prepare .factory/run/triage/raw-el.json --no-agent >/dev/null

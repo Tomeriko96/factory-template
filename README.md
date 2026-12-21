@@ -212,7 +212,8 @@ passes them as the Agent tool's `model` and `effort`. Defaults sit in the agents
 frontmatter: the reviewers that almost always pass (31 of 32 reviews on a measured day) run on
 sonnet at medium: code, security, llm-safety, privacy, data-quality, methodology, ux and ui, like
 the spec-writer, acceptance-writer and approver; the audit reviewer stays on opus at high, the
-builder on opus at high in `full`, medium in `light` and low in `docs` jobs. One safeguard:
+builder on sonnet at high in `full`, medium in `light` and low in `docs` jobs (opus only for a
+foundation: `routing.agents.factory-builder.model`, or the ladder below). One safeguard:
 when the diff reaches a floor class (CI/pipeline config, dependencies, containers, schema or
 migrations, auth, `auto_merge_never`) or a secrets-handling path (`*secret*`, `*credential*`,
 `*token*`, …; extend with `routing.security_floor_globs`), security runs on opus at high
@@ -221,7 +222,7 @@ round 2+ (then opus).
 
 **Escalation ladder.** A round with blocking reviews, a failed full validation or an
 approver REWORK raises the next builder one step: effort first, then sonnet → opus, up to
-opus/xhigh (one rung above the `full` builder's opus/high). A `BUILD: BLOCKED` is retried once in the same round one step up (the old file
+opus/xhigh (a `full` builder goes sonnet/high → sonnet/xhigh → opus/xhigh). A `BUILD: BLOCKED` is retried once in the same round one step up (the old file
 stays as `round-N/build-blocked-1.md`); at the cap or on a second block the job goes to
 `needs-human` as before. The spawn shows `ESCALATED: +k steps (why)`. Configure it in
 `config.json`:
@@ -639,7 +640,7 @@ code continues as `light`.
 **Effort labels.** Besides `factory:docs|light|full`, a label can mark an issue as small. By default
 `easy` and `good first issue` (any case) set `light` with a **sonnet** builder (at the light builder's
 `medium` effort). Before this, example-app #321 (`easy`) ran `full` with opus builders at
-xhigh. A label sets the effort in both directions: `/factory issue <nr>` (default `full`) and a triage
+xhigh (the `full` builder defaulted to opus until then). A label sets the effort in both directions: `/factory issue <nr>` (default `full`) and a triage
 plan that says `full` both yield `light` for an `easy` issue. Labels on one issue: the highest mode
 wins, so `easy` + `factory:full` is `full`. The builder pin only holds while the job is `light` or
 `docs`. The floor still applies: a diff that touches security/auth, schema, dependencies, CI or

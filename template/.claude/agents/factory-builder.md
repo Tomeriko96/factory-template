@@ -2,7 +2,7 @@
 name: factory-builder
 description: Implements the spec in the job worktree, runs the targeted tests (the full validation runs later, in the precheck step) and writes round-N/build.md. Commits locally on the job branch.
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: opus
+model: sonnet
 effort: high
 hooks:
   PreToolUse:

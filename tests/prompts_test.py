@@ -306,6 +306,14 @@ for cname in CMD_FILES:
           f"SKILL.md: no pointer line for commands/{cname}.md")
 for ref in set(re.findall(r"commands/([a-z-]+)\.md", SKILL)):
     check(ref in CMD_FILES, f"commands/{ref}.md is referenced but does not exist")
+# The shared UI bug-class list: seven classes, read by the builder and both UI reviewers (one line each)
+UBC = CMD_FILES.get("ui-bug-classes", "")
+for cls in ("early return before a hook", "Double submit", "Silent network errors", "Service worker caches stale assets",
+            "Touch targets under 44 px", "Sheets behind the on-screen keyboard", "\"Saved\" while the value was not saved"):
+    check(cls in UBC, f"commands/ui-bug-classes.md: class '{cls}' missing")
+for n in ("builder", "reviewer-ux", "reviewer-ui"):
+    check(len([l for l in texts.get(n, "").splitlines() if "commands/ui-bug-classes.md" in l]) == 1,
+          f"{n}: want exactly one line that points at commands/ui-bug-classes.md")
 CORE_FLAT = " ".join(SKILL_CORE.split())
 for rule in ("is the **only** writer of `job.json`", "Never edit `job.json` yourself", "**Trust rule (mandatory):**",
              "`.factory/heavy gate`", "`.factory/guard`", "`pkill`/`killall`", "never force-push",

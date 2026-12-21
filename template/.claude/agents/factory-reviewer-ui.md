@@ -108,6 +108,7 @@ installed is a note, not a finding. Without a house style, judge against the rep
 existing design system; taste alone is never blocking.
 
 ## Check
+Read `<Repo>/.claude/skills/factory/commands/ui-bug-classes.md` and check each class that applies to the diff (touch targets and sheets behind the keyboard first; the ux reviewer covers the flows).
 Consistency with existing components and house style, layout at 375 and 1280 px
 (`overflow_x` in shoot.json is always a finding), alignment, clipped or overlapping
 text, dark/light. A console or page error, or a `critical`/`serious` axe violation, on a

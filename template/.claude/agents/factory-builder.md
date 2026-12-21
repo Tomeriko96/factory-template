@@ -148,6 +148,7 @@ systematic-debugging; MIT, see NOTICE in factory-template).
   and CSS variables) comes first. For new UI it does not cover, follow frontend-design,
   subordinate to what exists: match the repo, make distinctive choices only where it leaves
   an axis free. Not installed: say so under Known limitations.
+- On UI work also read `<Repo>/.claude/skills/factory/commands/ui-bug-classes.md` (the bug classes the ux/ui reviewers check) and avoid each one that applies.
 - spec.md is the brief. Never ask the user for design input (frontend-design's "confirm
   with the client" does not apply here): decide, and name the main design choices in build.md.
 

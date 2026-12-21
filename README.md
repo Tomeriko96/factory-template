@@ -270,6 +270,7 @@ missing = `full` jobs only, `true` = `full` and `light`, `false` = off.
   when the diff or spec.md names a UI path (the rule that starts the ux/ui reviewers), and
   the builder reads its `SKILL.md` then. spec.md is the
   brief; the builder never asks the user for design input.
+- **UI bug classes** (`commands/ui-bug-classes.md`): one shared list of bugs that a happy-path screenshot misses (white page after an early return before a hook, double submit, silent network errors, stale service-worker assets, touch targets under 44 px, sheets behind the on-screen keyboard, a "saved" message while nothing was saved). The builder reads it on UI work and avoids each class that applies; the ux and ui reviewers check each one that applies to the diff (a hit the diff causes is `[blocking]`).
 - **House style** (optional, no default): `"house_style": {"skills": ["<skill>"]}` in
   config.json, set by whoever runs the factory. The builder and the ux/ui reviewers then
   get a `House style:` line and load those skills; they win over frontend-design.

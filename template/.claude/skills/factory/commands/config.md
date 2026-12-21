@@ -71,6 +71,10 @@ Part of the factory skill: SKILL.md's rules apply here too. Moved out of SKILL.m
   intake); `guard: false` switches off `.factory/guard`; `docs_globs` = paths that count
   as documentation for `--docs` (default `*.md`, `*.mdx`, `*.rst`, `*.adoc`,
   `docs/**`, `LICENSE*`, `mkdocs.yml`);
+  `max_rounds` = review rounds per run, and per `rework`, before `needs-human` (default 3);
+  `max_resumes` = respawns of an agent that returned without its file (default 2);
+  `max_syncs` = base merges per job (default 3); `0` or absent = the default for all three,
+  so a repo raises them here and a reinstall of `.factory/job` keeps the value;
   `heavy_slots`, `cpu_budget`, `cpu_max` and `load_max` set the machine-wide limits of
   `.factory/heavy` (defaults: at most max(2, cores − 1) commands at once, weights together at most
   the cores, CPU not above 90%, load average ignored; before v0.19.0: cores/2 and 75%). See **Resources**.

@@ -2165,6 +2165,28 @@ grep -q "issue create" "$FF/calls" && bad "a repeat run filed again" || ok
 "$R/.factory/precheck" --pr-body "$L2" >/dev/null 2>&1; lacks "$(cat "$(jd "$L2")/pr-body.md" 2>/dev/null)" "not tracked"
 cp "$T/config.left" .factory/config.json
 
+# ---------- limits.max_rounds and limits.max_resumes ----------
+scenario=limits-rounds
+cp .factory/config.json "$T/config.mr"
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["limits"]=dict(c.get("limits") or {}, max_rounds=2, max_resumes=1); json.dump(c, open(".factory/config.json","w"))'
+LR="$(newjob --mode light "zq max rounds")"
+field "$LR" "j['round_budget']" 2                      # read from config.json, not the hardcoded 3
+echo SPEC > "$(jd "$LR")/spec.md"; J next "$LR" >/dev/null; build "$LR" 1; J next "$LR" >/dev/null
+J reviewers "$LR" code >/dev/null; review "$LR" 1 code CHANGES; J next "$LR" >/dev/null
+build "$LR" 2; J next "$LR" >/dev/null; J reviewers "$LR" code >/dev/null
+out="$(J next "$LR" --respawn)"; first "$out" "ACTION: spawn 1 agent (resume 1/1)"   # max_resumes 1
+out="$(J next "$LR" --respawn)"; first "$out" "DONE: needs-human: review-2: agent ended 2 times without writing its file"
+field "$LR" "j['stage']" needs-human
+LR2="$(newjob --mode light "zq max rounds b")"; field "$LR2" "j['round_budget']" 2
+echo SPEC > "$(jd "$LR2")/spec.md"; J next "$LR2" >/dev/null; build "$LR2" 1; J next "$LR2" >/dev/null
+J reviewers "$LR2" code >/dev/null; review "$LR2" 1 code CHANGES; J next "$LR2" >/dev/null
+build "$LR2" 2; J next "$LR2" >/dev/null; J reviewers "$LR2" code >/dev/null; review "$LR2" 2 code CHANGES
+first "$(J next "$LR2")" "DONE: needs-human: round 2 is the last of the budget"
+# 0 or absent = the default 3
+python3 -c 'import json; c=json.load(open(".factory/config.json")); c["limits"]=dict(c.get("limits") or {}, max_rounds=0, max_resumes=0); json.dump(c, open(".factory/config.json","w"))'
+LR3="$(newjob --mode light "zq max rounds c")"; field "$LR3" "j['round_budget']" 3
+cp "$T/config.mr" .factory/config.json
+
 # ---------- input checks and concurrency ----------
 scenario=input
 first "$(J next '../../etc')" "ERROR: not a job id"

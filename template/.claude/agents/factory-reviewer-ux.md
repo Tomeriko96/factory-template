@@ -112,6 +112,7 @@ installed is a note, not a finding. Without a house style, judge against the rep
 existing design system; taste alone is never blocking.
 
 ## Check
+Read `<Repo>/.claude/skills/factory/commands/ui-bug-classes.md` and check each class that applies to the diff (white page, double submit, silent network errors, stale service worker, touch targets, keyboard, "saved" without a save).
 Full: every acceptance criterion with user behaviour is walked through. Both forms: clarity of copy,
 error messages on invalid input, empty/loading states, keyboard operation, labels
 (`field_no_label`, `control_no_name`, `img_no_alt` in shoot.json), contrast,

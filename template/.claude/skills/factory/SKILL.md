@@ -52,6 +52,7 @@ Never edit `config.json` without the user. `.factory/repo.md` holds the repo fac
 - For what a config key means (`issues`, `delivery`, `auto_merge_held`, `effort`, `limits`, `acceptance_tests`, `routing`, `validate`, `ui_review`, `worktree_seed`, `adopt_conflicting`, `house_style`, `docs`): read `commands/config.md` first.
 - For the hidden acceptance tests (`acceptance_tests`, factory-acceptance-writer): read `commands/acceptance-tests.md` first.
 - For model/effort routing, the security floor and the escalation ladder: read `commands/routing.md` first.
+- For the UI bug classes a builder avoids and the ux/ui reviewers check (white page after an early return before a hook, double submit, silent network errors, stale service-worker assets, small touch targets, sheets behind the keyboard, a "saved" message without a save): read `commands/ui-bug-classes.md` first.
 - For where a job's files live (`.factory/`, `jobs/<id>/`, worktrees): read `commands/layout.md` first.
 
 ## Loop

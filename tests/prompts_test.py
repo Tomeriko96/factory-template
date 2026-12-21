@@ -157,8 +157,8 @@ for n, t in texts.items():
     check(re.search(r"^model: (sonnet|opus|haiku)$", front, re.M), f"{n}: no model: in the frontmatter")
     want = "high" if n in ("builder", "reviewer-audit") else "medium"
     check(not m or m.group(1) == want, f"{n}: effort {m and m.group(1)}, want {want}")
-    wmodel = "opus" if n in ("builder", "reviewer-audit") else "sonnet"
-    check(f"\nmodel: {wmodel}\n" in front, f"{n}: model is not {wmodel} (only the builder and the audit run on opus)")
+    wmodel = "opus" if n == "reviewer-audit" else "sonnet"
+    check(f"\nmodel: {wmodel}\n" in front, f"{n}: model is not {wmodel} (only the audit runs on opus)")
 check("def security_floor" in JOB and '"FLOOR: ' in JOB and "security_floor" in SKILL and "`FLOOR: " in SKILL,
       "security floor: not in job or SKILL.md")
 check('f"EFFORT: ' in JOB and "ESCALATED: +" in JOB, "job: does not print EFFORT:/ESCALATED: lines")

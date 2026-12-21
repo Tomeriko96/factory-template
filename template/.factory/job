@@ -229,8 +229,8 @@ def agent_front(agent):
 # over what the script asks for (the approver's model, the docs/sync builder on sonnet, the
 # builder's effort per job mode) over the agent's frontmatter. The builder climbs one step per
 # failed round (blocking reviews, a failed validation, an approver REWORK) or BUILD: BLOCKED:
-# effort first, then the model, up to config.routing.cap (default opus/xhigh: one rung above the
-# full builder's base opus/high, so the ladder does something for every mode).
+# effort first, then the model, up to config.routing.cap (default opus/xhigh). The builder starts on sonnet (opus is for a
+# foundation: routing.agents.factory-builder.model), so opus is the last rung of the ladder.
 
 def routing():
     r = config().get("routing")

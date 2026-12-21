@@ -71,8 +71,8 @@ Never edit `config.json` without the user. `.factory/repo.md` holds the repo fac
 
 Enforced by `.factory/job` (see **Job state**); listed so you can explain them.
 
-- `MAX_ROUNDS = 3` per run; a `rework` grants 3 more. Then `needs-human`.
-- `MAX_RESUMES = 2`: an agent that returns without its output file is respawned twice
+- `MAX_ROUNDS = 3` (`limits.max_rounds`) per run; a `rework` grants that many more. Then `needs-human`.
+- `MAX_RESUMES = 2` (`limits.max_resumes`): an agent that returns without its output file is respawned twice
   (`job next --respawn` re-emits the spawn with a resume note), then `needs-human`.
 - `limits.respawn_after_min` (default 45): before that, a pending agent without its file
   counts as still running; `job next` waits instead of spending a resume.

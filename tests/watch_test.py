@@ -83,6 +83,76 @@ try:
         check(r.returncode == 0 or "999" in args, f"watch {args} exit {r.returncode}: {r.stderr[-300:]}")
         return r.stdout
 
+    # issue #19: a job nothing works on is marked as stalled; one that waits is not
+    sd = os.path.join(tmp, "stall-repo", ".factory")
+    os.makedirs(os.path.join(sd, "cache"))
+    for f in ("watch", "heavy"):
+        shutil.copy(os.path.join(SRC, f), sd)
+    wt = os.path.join(tmp, "stall-wt")
+    os.makedirs(wt)
+    old = [{"stage": "review", "at": at(40)}]
+    young = {"key": "spec", "spawns": 1, "at": at(20)}
+
+    def stall_job(jid, stage, **kw):
+        jdir = os.path.join(sd, "jobs", jid)
+        os.makedirs(os.path.join(jdir, "round-1"))
+        kw.setdefault("history", [{"stage": stage, "at": at(40)}])
+        files = kw.pop("files", ())
+        json.dump(job(jid, stage, **kw), open(os.path.join(jdir, "job.json"), "w"))
+        for name in files:
+            open(os.path.join(jdir, name), "w").write("VERDICT: PASS\n")
+        for root, _, names in os.walk(jdir):
+            for name in names:
+                t = time.time() - 26 * 60
+                os.utime(os.path.join(root, name), (t, t))
+
+    reviewed = {"review_sets": {"1": ["code"]}, "files": ["round-1/review-code.md"]}
+    stall_job("101-reviewed", "review", pending={"key": "review-1", "spawns": 1, "at": at(30)}, **reviewed)
+    stall_job("102-spec-gone", "spec", pending={"key": "spec", "spawns": 1, "at": at(50)})
+    stall_job("103-spec-running", "spec", pending=young)
+    stall_job("104-queued", "queued")
+    stall_job("105-human", "needs-human", reason="x")
+    stall_job("106-heavy", "build", worktree=wt)
+    stall_job("107-ci", "review", **reviewed)
+    json.dump({"pipeline": "running"}, open(os.path.join(sd, "cache", "ci-107-ci.json"), "w"))
+
+    stall_job("108-approved", "approve", pending={"key": "approve-1", "spawns": 1, "at": at(25)},
+              files=["decision.md"])
+    busy = os.path.join(tmp, "busy-wt")
+    subprocess.run(["git", "init", "-q", busy], check=True)
+    open(os.path.join(busy, "new.py"), "w").write("x = 1\n")   # a long build, still editing
+    stall_job("109-long-build", "build", worktree=busy, pending={"key": "build-1", "spawns": 1, "at": at(50)})
+
+    def stalled():
+        rows = json.loads(watch("--json", "--no-ci", fdir=sd))
+        return sorted(r["id"] for r in rows if r.get("stalled"))
+
+    check(stalled() == ["101-reviewed", "102-spec-gone", "106-heavy", "108-approved"], f"stalled jobs: {stalled()}")
+    fake = os.path.join(tmp, "x", ".factory", "heavy")   # any process run as .factory/heavy counts
+    os.makedirs(os.path.dirname(fake))
+    open(fake, "w").write("import time\ntime.sleep(60)\n")
+    proc = subprocess.Popen([sys.executable, fake], cwd=wt)
+    try:
+        time.sleep(0.5)
+        check(stalled() == ["101-reviewed", "102-spec-gone", "108-approved"], f"with a heavy command: {stalled()}")
+    finally:
+        proc.kill()
+        proc.wait()
+    open(os.path.join(os.path.dirname(fake), "ci"), "w").write("import time\ntime.sleep(60)\n")
+    proc = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(fake), "ci"), "wait", "101"], cwd=tmp)
+    try:
+        time.sleep(0.5)
+        check("101-reviewed" not in stalled(), "`ci wait <number>` not seen")
+    finally:
+        proc.kill()
+        proc.wait()
+    for flags in (("--once",), ("--once", "--compact")):
+        text = watch(*flags, fdir=sd)
+        check("STALLED: 101 in review for 26m" in text, f"no stalled line {flags}: {text}")
+        check("STALLED: 103" not in text, "a running agent is marked stalled")
+    json.dump({"limits": {"stall_after_min": 60}}, open(os.path.join(sd, "config.json"), "w"))
+    check(stalled() == [], f"stall_after_min: {stalled()}")
+
     out = watch("--once")
     if os.environ.get("SHOW"):
         print(out)

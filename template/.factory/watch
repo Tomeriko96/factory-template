@@ -403,7 +403,10 @@ def pr_since(j):
 
 def expected_files(j, key):
     """The files the pending agent(s) `key` must write, or None when the board does not know."""
-    d, m = j["_dir"], re.match(r"^(build|review|approve|sync-review|sync)-(\d+)$", key)
+    d = j["_dir"]
+    if key.startswith("approve-"):   # the approver writes it at the job's root, not in the round
+        return [os.path.join(d, "decision.md")]
+    m = re.match(r"^(build|review|sync-review|sync)-(\d+)$", key)
     if not m:
         name = {"spec": "spec.md", "acceptance": "acceptance.md"}.get(key)
         return [os.path.join(d, name)] if name else None
@@ -411,8 +414,7 @@ def expected_files(j, key):
     if kind == "review":
         names = j["review_sets"].get(n)
         return [os.path.join(d, f"round-{n}", f"review-{x}.md") for x in names] if isinstance(names, list) else None
-    sub, name = {"build": ("round", "build.md"), "approve": ("round", "decision.md"),
-                 "sync": ("sync", "build.md"), "sync-review": ("sync", "review-code.md")}[kind]
+    sub, name = {"build": ("round", "build.md"), "sync": ("sync", "build.md"), "sync-review": ("sync", "review-code.md")}[kind]
     return [os.path.join(d, f"{sub}-{n}", name)]
 
 
@@ -446,7 +448,8 @@ def command_running(j):
             if script is None:
                 continue
             if argv[script].endswith("ci"):
-                if "wait" in argv and j["id"] in argv:
+                # `ci wait` takes the job id or its number
+                if "wait" in argv and any(j["id"] == a or j["id"].startswith(a + "-") for a in argv if a):
                     return True
             elif wt:
                 cwd = os.readlink(f"/proc/{pid}/cwd")
@@ -455,6 +458,30 @@ def command_running(j):
         except OSError:
             pass
     return False
+
+
+def worktree_marks(j):
+    """When the job's worktree last changed (a commit or an uncommitted file): a long build writes
+    nothing in the job's directory until it is done."""
+    wt = j.get("worktree")
+    if not wt or not os.path.isdir(wt):
+        return []
+    def git(*args):
+        try:
+            return subprocess.run(["git", "--no-optional-locks", "-C", wt, *args], capture_output=True,
+                                  text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    head = git("log", "-1", "--format=%ct").strip()
+    marks = [float(head)] if head.isdigit() else []
+    for entry in git("status", "--porcelain", "-z", "--untracked-files=all").split("\0"):
+        if len(entry) < 4:
+            continue
+        try:
+            marks.append(os.path.getmtime(os.path.join(wt, entry[3:])))
+        except OSError:
+            pass
+    return marks
 
 
 def stalled_for(j):
@@ -477,6 +504,8 @@ def stalled_for(j):
                 marks.append(os.path.getmtime(os.path.join(root, name)))
             except OSError:
                 pass
+    if marks and time.time() - max(marks) >= limit * 60:
+        marks += worktree_marks(j)   # git only for a job that looks stalled
     idle = time.time() - max(marks) if marks else 0
     if idle < limit * 60 or agent_running(j) or command_running(j):
         return None

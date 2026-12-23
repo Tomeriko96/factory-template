@@ -116,18 +116,33 @@ try:
     stall_job("107-ci", "review", **reviewed)
     json.dump({"pipeline": "running"}, open(os.path.join(sd, "cache", "ci-107-ci.json"), "w"))
 
+    stall_job("108-approved", "approve", pending={"key": "approve-1", "spawns": 1, "at": at(25)},
+              files=["decision.md"])
+    busy = os.path.join(tmp, "busy-wt")
+    subprocess.run(["git", "init", "-q", busy], check=True)
+    open(os.path.join(busy, "new.py"), "w").write("x = 1\n")   # a long build, still editing
+    stall_job("109-long-build", "build", worktree=busy, pending={"key": "build-1", "spawns": 1, "at": at(50)})
+
     def stalled():
         rows = json.loads(watch("--json", "--no-ci", fdir=sd))
         return sorted(r["id"] for r in rows if r.get("stalled"))
 
-    check(stalled() == ["101-reviewed", "102-spec-gone", "106-heavy"], f"stalled jobs: {stalled()}")
+    check(stalled() == ["101-reviewed", "102-spec-gone", "106-heavy", "108-approved"], f"stalled jobs: {stalled()}")
     fake = os.path.join(tmp, "x", ".factory", "heavy")   # any process run as .factory/heavy counts
     os.makedirs(os.path.dirname(fake))
     open(fake, "w").write("import time\ntime.sleep(60)\n")
     proc = subprocess.Popen([sys.executable, fake], cwd=wt)
     try:
         time.sleep(0.5)
-        check(stalled() == ["101-reviewed", "102-spec-gone"], f"with a heavy command: {stalled()}")
+        check(stalled() == ["101-reviewed", "102-spec-gone", "108-approved"], f"with a heavy command: {stalled()}")
+    finally:
+        proc.kill()
+        proc.wait()
+    open(os.path.join(os.path.dirname(fake), "ci"), "w").write("import time\ntime.sleep(60)\n")
+    proc = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(fake), "ci"), "wait", "101"], cwd=tmp)
+    try:
+        time.sleep(0.5)
+        check("101-reviewed" not in stalled(), "`ci wait <number>` not seen")
     finally:
         proc.kill()
         proc.wait()

@@ -61,7 +61,7 @@ cores, cpu_max = 90, load_max = off). On a 4-core host the old defaults (2 slots
 six commands queued at 34% CPU; 3 slots and budget 4 kept the load under 5. The CPU% and
 load_max guards still hold a command back when the machine really is busy.
 """
-import collections, ctypes, fcntl, stat, hashlib, json, os, re, secrets, shutil, signal, subprocess, sys, time
+import collections, ctypes, fcntl, stat, hashlib, json, os, re, secrets, select, shutil, signal, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))  # <repo>/.factory
 def _cpus():
@@ -83,6 +83,7 @@ POLL = 0.5
 FOREGROUND_WAIT = 540
 HEAD_LINES = 20     # a foreground run shows its first lines as they come …
 TAIL_LINES = 150    # … and its last lines at the end; the rest is only in the run log
+GRACE = 5           # seconds for leftover processes to close the output after the command exited
 BACKGROUND_WAIT = 3600
 MULTI = re.compile(r"vitest|jest|playwright|chromium|\bnpm\b|\bnpx\b|pnpm|yarn|\bnode\b|vite|webpack|\btsc\b|"
                    r"shoot|pre-push|\bmake\b|\bjust\b|cargo|\bgo\b|gradle|mvn|dotnet|\bsbt\b|docker|podman")
@@ -655,6 +656,30 @@ def capped_stdout():
         return False
 
 
+def read_output(proc, stopped):
+    """The command's output, in chunks, until the pipe closes. A process the command left running
+    keeps the pipe open (issue #20): once the command itself has exited, wait GRACE seconds, stop
+    its group and read what is left for at most a second more. `stopped` gets the count."""
+    fd = proc.stdout.fileno()
+    grace = float(os.environ.get("FACTORY_HEAVY_GRACE") or GRACE)
+    end, final = None, False
+    while True:
+        if select.select([fd], [], [], 0.2)[0]:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                return
+            yield chunk
+        if end is None:
+            if proc.poll() is not None:
+                end = time.time() + grace
+        elif time.time() >= end:
+            if final:
+                say("a process outside the command's group still holds its output; not waiting for it")
+                return
+            stopped.append(stop_group(proc.pid))
+            end, final = time.time() + 1, True
+
+
 def cmd_run(argv):
     lim = limits()
     use_cache, label, wait_max, weight, run_max = False, None, None, None, None
@@ -796,6 +821,8 @@ def cmd_run(argv):
         import threading
 
         def expire():
+            if proc.poll() is not None:
+                return   # the command is done; leftovers are read_output's job
             timed_out.append(True)
             forward(signal.SIGTERM, None)
             time.sleep(5)
@@ -804,6 +831,7 @@ def cmd_run(argv):
         timer.daemon = True
         timer.start()
 
+    stopped = []
     if log:
         # Everything goes into the run log; stdout gets the first HEAD_LINES lines as they come
         # and then only the last `tail_n` lines at the end: a 5000-line test log would otherwise
@@ -823,7 +851,7 @@ def cmd_run(argv):
                     drop_stdout()
         if ring is not None:
             say(f"full output in {RESULT_LOG}")
-        for chunk in iter(lambda: proc.stdout.read1(65536), b""):
+        for chunk in read_output(proc, stopped):
             log.write(chunk.decode(errors="replace"))
             if ring is None:
                 out(chunk)
@@ -863,7 +891,7 @@ def cmd_run(argv):
 
     # Processes the command left running in its group (a server started with `&`, a daemon
     # that did not detach) would keep the slot: the lock is inherited by the whole tree.
-    left = stop_group(proc.pid)
+    left = sum(stopped) + stop_group(proc.pid)
     if left:
         say(f"stopped {left} process(es) the command left running")
     if key and rc == 0:

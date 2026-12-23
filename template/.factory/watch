@@ -13,7 +13,7 @@
 
 Sections, in this order (empty ones hidden): NEEDS YOU (needs-human or merged-unapproved, with the reason and
 the next command) · RUNNING (spec/build/review/approve/deliver or a sync: what runs now,
-the heavy command in its worktree) · QUEUED · OPEN PRs (age, CI with failing checks named,
+the heavy command in its worktree; STALLED when nothing has worked on it for limits.stall_after_min) · QUEUED · OPEN PRs (age, CI with failing checks named,
 mergeability) · DONE (counts; listed with --all or `a`).
 
 Keys in the interactive board: j/k or ↓/↑ move · h/l or ←/→ change column (wide screens) ·
@@ -401,6 +401,95 @@ def pr_since(j):
     return stage_since(j)
 
 
+def expected_files(j, key):
+    """The files the pending agent(s) `key` must write, or None when the board does not know."""
+    d, m = j["_dir"], re.match(r"^(build|review|approve|sync-review|sync)-(\d+)$", key)
+    if not m:
+        name = {"spec": "spec.md", "acceptance": "acceptance.md"}.get(key)
+        return [os.path.join(d, name)] if name else None
+    kind, n = m.groups()
+    if kind == "review":
+        names = j["review_sets"].get(n)
+        return [os.path.join(d, f"round-{n}", f"review-{x}.md") for x in names] if isinstance(names, list) else None
+    sub, name = {"build": ("round", "build.md"), "approve": ("round", "decision.md"),
+                 "sync": ("sync", "build.md"), "sync-review": ("sync", "review-code.md")}[kind]
+    return [os.path.join(d, f"{sub}-{n}", name)]
+
+
+def agent_running(j):
+    """No file says an agent is alive. As `.factory/job` does: a pending agent whose file is missing
+    counts as running for limits.respawn_after_min minutes."""
+    pend = j["pending"]
+    at = parse_time(pend.get("at"))
+    if not at:
+        return False
+    try:
+        limit = float(j["_repo"].limit("respawn_after_min", 45))
+    except (TypeError, ValueError):
+        limit = 45.0
+    files = expected_files(j, str(pend.get("key") or ""))
+    young = (datetime.now(timezone.utc) - at).total_seconds() < limit * 60
+    return young and (files is None or not all(os.path.exists(f) for f in files))
+
+
+def command_running(j):
+    """A `.factory/heavy` (running or queued for a slot) in the job's worktree, or a `.factory/ci wait`
+    for the job."""
+    wt = os.path.realpath(j["worktree"]) if j.get("worktree") else None
+    for pid in os.listdir("/proc") if os.path.isdir("/proc") else []:
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                argv = f.read().decode(errors="replace").split("\0")
+            script = next((i for i, a in enumerate(argv[:3]) if a.endswith((".factory/heavy", ".factory/ci"))), None)
+            if script is None:
+                continue
+            if argv[script].endswith("ci"):
+                if "wait" in argv and j["id"] in argv:
+                    return True
+            elif wt:
+                cwd = os.readlink(f"/proc/{pid}/cwd")
+                if cwd == wt or cwd.startswith(wt + "/"):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def stalled_for(j):
+    """Seconds an unfinished job has stood still with nobody working on it, once that is longer than
+    limits.stall_after_min (default 15; 0 = off). Else None."""
+    if section_of(j) != "running":
+        return None
+    try:
+        limit = float(j["_repo"].limit("stall_after_min", 15))
+    except (TypeError, ValueError):
+        limit = 15.0
+    if limit <= 0:
+        return None
+    # the last sign of progress: the stage, a spawn, or a file the job's agents or steps wrote
+    marks = [t.timestamp() for t in (parse_time(x) for x in (
+        stage_since(j), j["pending"].get("at"), j["syncing"].get("at"))) if t]
+    for root, _, files in os.walk(j["_dir"]):
+        for name in files:
+            try:
+                marks.append(os.path.getmtime(os.path.join(root, name)))
+            except OSError:
+                pass
+    idle = time.time() - max(marks) if marks else 0
+    if idle < limit * 60 or agent_running(j) or command_running(j):
+        return None
+    ci = j["_repo"].ci(j["id"])
+    if ci and str(ci.get("pipeline")) in ("running", "pending"):
+        return None
+    return idle
+
+
+def stalled_text(j, sec):
+    return f"STALLED: {j['id'].partition('-')[0]} in {'sync' if j['syncing'] else j.get('stage')} for {span(sec)}, nothing running"
+
+
 def reviews_status(j):
     n = j["round"]
     names = j["review_sets"].get(str(n)) or list(j["reviews"].keys())
@@ -473,6 +562,7 @@ def card(j, width, compact, show_repo, no_ci, slots, selected=False):
     sec = section_of(j)
     mark = {"needs": ("!", "red"), "running": ("▶", "cyan"), "prs": ("◆", "green"), "queued": ("·", "dim"),
             "done": ("✓", "dim"), "other": ("?", "yellow")}[sec]
+    stall = stalled_for(j)
     repo = (f"{j['_repo'].name}/", "dim") if show_repo else ("", None)
     budget = f" r{j['round']}/{j['round_budget'] or 3}" if j["round"] and sec != "done" else ""
     stage = "sync" if j["syncing"] else j.get("stage") or "?"
@@ -487,6 +577,8 @@ def card(j, width, compact, show_repo, no_ci, slots, selected=False):
         mtext, mcol = merge_state(j, ci)
         info = [(pr_ref(j.get("pr_url")) + "  ", None)] + ([(ctext, ccol)] if ctext else []) \
             + ([("  ·  " if ctext else "", "dim"), (mtext, mcol)] if mtext else [])
+    elif stall is not None:
+        info = [(stalled_text(j, stall), "red")]
     elif sec == "running":
         info = now_line(j)
     elif sec == "needs":
@@ -510,7 +602,7 @@ def card(j, width, compact, show_repo, no_ci, slots, selected=False):
         lines = [name] + [[("   ", None), (t, colour)] for t in body[:3]]
         if len(body) > 3:
             lines[-1][-1] = (fit(body[2], width - 5) + "…", colour)
-        cmd = next_command(j) if sec == "needs" else None
+        cmd = next_command(j) if sec == "needs" or stall is not None else None
         if cmd:
             lines.append([("   → ", "dim"), (fit(cmd, width - 6), None)])
         lines.append([("   " + f"{j.get('mode') or '-'}{budget} · {age}", "dim")])  # the column says the stage
@@ -520,7 +612,7 @@ def card(j, width, compact, show_repo, no_ci, slots, selected=False):
     if hv:
         lines.append([("     ⚙ ", "yellow"), (fit(str(hv.get("cmd") or "?"), 60), None),
                       (f" · {hv.get('weight', '?')} cores · {hv.get('priority') or 'normal'} · {ago(datetime.fromtimestamp(hv.get('since', time.time()), timezone.utc))}", "dim")])
-    elif sec == "needs":
+    elif sec == "needs" or stall is not None:
         cmd = next_command(j)
         if cmd:
             lines.append([("     → ", "dim"), (cmd, None)])
@@ -744,6 +836,8 @@ def as_json(repos, no_ci):
                 item["reason"] = j.get("reason")
             if sec == "running":
                 item["now"] = text_of(now_line(j))
+                stall = stalled_for(j)
+                item["stalled"] = None if stall is None else int(stall)
             if sec == "prs" and not no_ci:
                 ci = r.ci(j["id"])
                 item["ci"], item["merge"] = ci_summary(ci)[0], merge_state(j, ci)[0]

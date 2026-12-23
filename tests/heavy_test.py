@@ -114,6 +114,28 @@ try:
     r = run("--", "echo", "hi")
     check(r.stdout.splitlines() == ["hi", r.stdout.splitlines()[-1]] and r.returncode == 0, f"short output: {r.stdout!r}")
 
+    # issue #20: a command that leaves a process holding the output pipe must not keep the slot
+    with open(os.path.join(d, "orphan.sh"), "w") as f:
+        f.write("sleep 60 &\necho $! > orphan.pid\necho started\nexit 3\n")
+    t0 = time.time()
+    r = run("--", "bash", "orphan.sh", extra={"FACTORY_HEAVY_GRACE": "1"})
+    check(r.returncode == 3 and time.time() - t0 < 15, f"leftover process: rc {r.returncode}, {time.time() - t0:.1f}s")
+    check("started" in r.stdout and "stopped 1 process(es) the command left running" in r.stderr,
+          f"leftover process: {r.stdout!r} {r.stderr[-300:]!r}")
+    with open(os.path.join(d, "orphan.pid")) as f:
+        check(not H.alive(int(f.read())), "the leftover process still runs")
+    r = run("--wait-max", "2", "--", "echo", "free")
+    check(r.returncode == 0, f"the slot was not released: rc {r.returncode} {r.stderr[-300:]!r}")
+    # … and --timeout does not turn a finished command into 124
+    r = run("--timeout", "1", "--", "bash", "-c", "sleep 30 & echo ok", extra={"FACTORY_HEAVY_GRACE": "3"})
+    check(r.returncode == 0, f"a finished command counted as timed out: rc {r.returncode} {r.stderr[-300:]!r}")
+    # … one that left the group (setsid) is not waited for either
+    t0 = time.time()
+    r = run("--", "bash", "-c", "setsid sleep 8 & echo started", extra={"FACTORY_HEAVY_GRACE": "1"})
+    check(r.returncode == 0 and time.time() - t0 < 7 and "outside the command's group" in r.stderr,
+          f"detached process: rc {r.returncode}, {time.time() - t0:.1f}s, {r.stderr[-300:]!r}")
+    time.sleep(8)   # it holds the slot until it ends
+
     # exit 75 says it is no result and what to do
     r = run("--background", "--", "sleep", "4")
     tid = r.stdout.split()[1]

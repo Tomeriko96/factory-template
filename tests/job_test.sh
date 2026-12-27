@@ -706,7 +706,8 @@ json.dump(raw, open(".factory/run/triage/bi.json", "w"))
 # GitHub sub-issues (REST shape: user, html_url, state): one open, one closed, one from another repo
 def rest(n, state="open", repo="o/r"):
     return {"number": n, "title": f"Sub {n}", "body": "b", "state": state, "user": {"login": "me"}, "labels": [],
-            "url": f"https://api.example.test/repos/{repo}/issues/{n}", "html_url": f"https://example.test/{repo}/issues/{n}"}
+            "url": f"https://api.example.test/repos/{repo}/issues/{n}", "html_url": f"https://example.test/{repo}/issues/{n}",
+            "comments": 2}   # REST: a count, not a list
 json.dump([rest(67), rest(68, "closed"), rest(69, repo="o/other")], open(f"{FF}/gh-60.json", "w"))
 open(f"{FF}/fail-73", "w").close()
 PY
@@ -922,7 +923,7 @@ H="$R/.factory/heavy"
 (
   export FACTORY_LOCK_DIR="$T/hlocks" FACTORY_HEAVY_SLOTS=1 FACTORY_CPU_MAX=100
   : > "$T/order"
-  "$H" -- sleep 4 2>/dev/null &                       # holds the only slot (normal)
+  "$H" -- sleep 12 2>/dev/null &                      # holds the only slot; outlasts the `status` polls below (~1 s each)
   for _ in $(seq 50); do "$H" status | grep -q "· normal · pid" && break; sleep 0.1; done
   "$H" --priority low -- bash -c "echo low >> '$T/order'" 2>/dev/null &
   for _ in $(seq 50); do "$H" status | grep -q "waiting: low" && break; sleep 0.1; done
@@ -2195,6 +2196,10 @@ cp "$T/config.mr" .factory/config.json
 scenario=input
 first "$(J next '../../etc')" "ERROR: not a job id"
 first "$(J new --mode weird x)" "ERROR: usage"
+before="$(ls .factory/jobs)"
+for h in --help -h; do out="$(J new $h)"; rc=$?; first "$out" "usage: job new"; [ $rc = 0 ] && ok || bad "job new $h: exit $rc"; done
+out="$(J new --mod light x)"; rc=$?; first "$out" "ERROR: unknown option --mod"; has "$out" "usage: job new"; [ $rc = 2 ] && ok || bad "unknown flag: exit $rc"
+[ "$(ls .factory/jobs)" = "$before" ] && ok || bad "job new --help / unknown flag created a job"
 first "$(J set 090-zq-legacy stage '"merged"')" "ERROR: usage"
 out="$(J new "zq; rm -rf / \$(id)")"; has "$out" "-zq-rm-rf-id"
 for i in 1 2 3 4 5 6; do J new "zq par $i" > "$T/par$i.out" & done; wait

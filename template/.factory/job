@@ -1723,10 +1723,18 @@ def reuse(job, nrs, out):
     return out
 
 
+NEW_USAGE = ('usage: job new "<feature>" [--mode full|light|docs] [--issue N --issue-url URL]... [--untrusted] '
+             '[--delivery local|push|pr]')
+
+
 def cmd_new(args):
     mode, issues, urls, untrusted, delivery, feature = "full", [], [], False, None, []
     while args:
         a = args.pop(0)
+        if a in ("-h", "--help"):
+            out = Out()
+            out.main.append(NEW_USAGE)
+            return out
         if a == "--mode":
             mode = args.pop(0)
         elif a == "--issue":
@@ -1737,12 +1745,13 @@ def cmd_new(args):
             untrusted = True
         elif a == "--delivery":
             delivery = args.pop(0) if args else ""
+        elif a.startswith("--") and not any(c.isspace() for c in a):   # a mistyped flag, not text
+            raise Fail(f"unknown option {a}; {NEW_USAGE}")
         else:
             feature.append(a)
     feature = " ".join(feature).strip()
     if mode not in ("full", "light", "docs") or not feature or delivery not in (None, "local", "push", "pr"):
-        raise Fail('usage: job new "<feature>" [--mode full|light|docs] [--issue N --issue-url URL]... '
-                   '[--delivery local|push|pr]')
+        raise Fail(NEW_USAGE)
     return create_job(feature, mode, issues, urls, untrusted, delivery)
 
 
@@ -3162,7 +3171,8 @@ def norm_issue(raw):
     # (the REST shape of a GitHub sub-issue has "user" and "html_url"; "url" is then the API url)
     labels = [str(l.get("name") if isinstance(l, dict) else l) for l in raw.get("labels") or []]
     comments = []
-    for c in raw.get("comments") or []:
+    raw_comments = raw.get("comments")   # a list from the CLIs; REST (sub-issues) gives only a count
+    for c in raw_comments if isinstance(raw_comments, list) else []:
         if isinstance(c, dict):
             comments.append({"author": who(c.get("author")), "body": str(c.get("body") or "")})
     return {"nr": nr, "title": str(raw.get("title") or ""),

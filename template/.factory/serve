@@ -139,9 +139,14 @@ def stop(a):
         sys.exit(f"serve: port {a.port} still in use after stopping group {pgid}")
     print(f"serve: stopped port {a.port}")
 
+def managed_ports():
+    """The ports serve manages. run/ holds other JSON too (heavy tickets: heavy-*.json)."""
+    if not os.path.isdir(RUN):
+        return []
+    return sorted(int(n[:-5]) for n in os.listdir(RUN) if n.endswith(".json") and n[:-5].isdigit())
+
 def stop_all(_):
-    ports = sorted(int(n[:-5]) for n in os.listdir(RUN) if n.endswith(".json") and n[:-5].isdigit()) \
-        if os.path.isdir(RUN) else []
+    ports = managed_ports()
     if not ports:
         print("serve: nothing running")
     failed = 0
@@ -155,15 +160,13 @@ def stop_all(_):
         sys.exit(1)
 
 def status(_):
-    if not os.path.isdir(RUN):
+    ports = managed_ports()
+    if not ports:
         print("serve: nothing running")
-        return
-    for name in sorted(os.listdir(RUN)):
-        if name.endswith(".json"):
-            with open(os.path.join(RUN, name)) as f:
-                s = json.load(f)
-            port = name[:-5]
-            print(f"{port:>5}  {'up  ' if alive(s['pgid']) else 'dead'}  {s['cwd']}  {' '.join(s['cmd'])[:80]}")
+    for port in ports:
+        with open(state_file(port)) as f:
+            s = json.load(f)
+        print(f"{port:>5}  {'up  ' if alive(s['pgid']) else 'dead'}  {s['cwd']}  {' '.join(s['cmd'])[:80]}")
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
